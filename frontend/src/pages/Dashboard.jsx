@@ -48,25 +48,52 @@ function Dashboard() {
             setReflection(null);
             setReport("");
 
-            const response = await api.post(
-            "/stock/analyze",
+            const response = await fetch("http://127.0.0.1:8000/stock/analyze/stream", {
+                method: "POST",
+                headers: {
+                    "Content-Type": "application/json",
+                },
+                body: JSON.stringify({
+                    ticker,
+                    query,
+                }),
+            });
+            const reader = response.body.getReader();
+            const decoder = new TextDecoder();
+            while (true) 
             {
-                ticker,
-                query
+
+                const { value, done } = await reader.read();
+
+                if (done) break;
+
+                const chunk = decoder.decode(value);
+                const messages = chunk
+                .split("\n\n")
+                .filter(msg => msg.startsWith("data: "));
+                for (const message of messages) {
+
+                    const event = JSON.parse(
+                        message.replace("data: ", "")
+                    );
+                    if (event.type === "progress") {
+                        setTimelineProgress(event.completed);
+                    }
+                    else if (event.type === "complete")
+                    {
+                        setMarket(event.result.market);
+                        setTechnical(event.result.technical);
+                        setHistory(event.result.history);
+                        setNews(event.result.news);
+                        setAnalysis(event.result.analysis);
+                        setRisk(event.result.risk);
+                        setReflection(event.result.reflection);
+                        setReport(event.result.report);
+                        setLoading(false);
+                    }
+                    console.log(event);
+                }
             }
-            );
-            for (let i = 1; i <= 7; i++) {
-                await new Promise(resolve => setTimeout(resolve, 250));
-                setTimelineProgress(i);
-            }
-            setMarket(response.data.market);
-            setTechnical(response.data.technical);
-            setHistory(response.data.history);
-            setNews(response.data.news);
-            setAnalysis(response.data.analysis);
-            setRisk(response.data.risk);
-            setReflection(response.data.reflection);
-            setReport(response.data.report);
 
         }
 
@@ -75,13 +102,6 @@ function Dashboard() {
             console.error(error);
 
         }
-
-        finally {
-
-            setLoading(false);
-
-        }
-
     };
 
     return (

@@ -1,4 +1,4 @@
-import { CheckCircle2, Circle } from "lucide-react";
+import { CheckCircle2, Circle, Loader2 } from "lucide-react";
 
 const STEPS = [
     "Market Data",
@@ -33,7 +33,7 @@ function Timeline({ completed = 0 }) {
                 {STEPS.map((step, index) => {
 
                     const done = index < completed;
-
+                    const active = index === completed;
                     const last = index === STEPS.length - 1;
 
                     return (
@@ -46,12 +46,21 @@ function Timeline({ completed = 0 }) {
                             {/* Icon + Line */}
 
                             <div className="flex flex-col items-center">
-
                                 {done ? (
 
                                     <CheckCircle2
                                         size={20}
                                         className="text-[var(--success)]"
+                                    />
+
+                                ) : active ? (
+
+                                    <Loader2
+                                        size={22}
+                                        className="
+                                            animate-spin
+                                            text-[var(--accent)]
+                                        "
                                     />
 
                                 ) : (
@@ -84,10 +93,12 @@ function Timeline({ completed = 0 }) {
 
                                 <p
                                     className={
-                                        done
-                                            ? "font-medium text-[var(--text-primary)]"
-                                            : "text-[var(--text-muted)]"
-                                    }
+                                                    done
+                                                        ? "font-medium text-[var(--text-primary)]"
+                                                        : active
+                                                        ? "font-medium text-[var(--accent)]"
+                                                        : "text-[var(--text-muted)]"
+                                                }
                                 >
                                     {step}
                                 </p>

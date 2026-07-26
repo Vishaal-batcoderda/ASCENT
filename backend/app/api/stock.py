@@ -48,6 +48,67 @@ def build_analysis(request: AnalysisRequest):
 
     return graph, initial_state
 
+def format_analysis_response(result):
+
+    history = None
+
+    if result.get("market"):
+
+        history_df = result["market"]["history"].reset_index()
+
+        history_df["Date"] = history_df["Date"].astype(str)
+
+        history = history_df.to_dict(orient="records")
+
+    return {
+        "market": result["market"]["stock"] if result.get("market") else None,
+        "technical": result.get("technical"),
+        "history": history,
+        "news": result.get("news"),
+        "analysis": result.get("analysis"),
+        "risk": result.get("risk"),
+        "reflection": result.get("reflection"),
+        "report": result.get("report")
+    }
+
+async def event_generator(request: AnalysisRequest):
+
+    graph, initial_state = build_analysis(request)
+
+    completed = 0
+
+    final_state = None
+
+    for event in graph.stream(initial_state):
+
+        completed += 1
+
+        agent = next(iter(event.keys()))
+
+        final_state = event[agent]
+
+        yield (
+                "data: "
+                + json.dumps({
+                    "type": "progress",
+                    "agent": agent,
+                    "completed": completed
+                })
+                + "\n\n"
+            )
+
+    print("Streaming complete.")
+    
+    formatted_result = format_analysis_response(final_state)
+    yield (
+        "data: "
+        + json.dumps({
+            "type": "complete",
+            "result": formatted_result
+        })
+        + "\n\n"
+    )
+
 @router.get("/{ticker}", response_model=StockInfoResponse)
 def get_stock(ticker: str):
     return market_service.get_stock_info(ticker)
@@ -130,45 +191,11 @@ def analyze_stock(request: AnalysisRequest):
 
     result = graph.invoke(initial_state)
     
-    history = None
-
-    if result.get("market"):
-
-        history_df = result["market"]["history"].reset_index()
-
-        history_df["Date"] = history_df["Date"].astype(str)
-
-        history = history_df.to_dict(orient="records")
-
-    return {
-            "market": result["market"]["stock"] if result.get("market") else None,
-
-            "technical": result.get("technical"),
-
-            "history": history,
-
-            "news": result.get("news"),
-
-            "analysis": result.get("analysis"),
-
-            "risk": result.get("risk"),
-
-            "reflection": result.get("reflection"),
-
-            "report": result.get("report")
-        }
+    return format_analysis_response(result)
 
 @router.post("/analyze/stream")
 async def analyze_stock_stream(request: AnalysisRequest):
-
-    graph, initial_state = build_analysis(request)
-
-    print("\n========== STREAM START ==========\n")
-
-    for event in graph.stream(initial_state):
-
-        print(event)
-
-    print("\n========== STREAM END ==========\n")
-
-    return {"status": "done"}
+    return StreamingResponse(
+    event_generator(request),
+    media_type="text/event-stream"
+)
