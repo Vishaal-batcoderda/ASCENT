@@ -6,60 +6,76 @@ function TechnicalCard({ technical }) {
 
         <GlassCard>
 
-            <h2 className="text-xl font-semibold mb-5">
-                Technical Indicators
-            </h2>
+            <div className="mb-7">
+
+                <p className="section-label">
+                    FACTS
+                </p>
+
+                <h2 className="card-title mt-2">
+                    Technical Indicators
+                </h2>
+
+            </div>
 
             {
                 technical ? (
 
-                    <div className="space-y-3">
+                    <div className="space-y-4">
 
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
+                        <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
+
+                            <span className="text-[var(--text-secondary)]">
                                 SMA (20)
                             </span>
 
-                            <span>
+                            <span className="text-[var(--text-primary)]">
                                 {technical.sma}
                             </span>
+
                         </div>
 
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
+                        <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
+
+                            <span className="text-[var(--text-secondary)]">
                                 EMA (20)
                             </span>
 
-                            <span>
+                            <span className="text-[var(--text-primary)]">
                                 {technical.ema}
                             </span>
+
                         </div>
 
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
+                        <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
+
+                            <span className="text-[var(--text-secondary)]">
                                 RSI (14)
                             </span>
 
-                            <span>
+                            <span className="font-semibold text-[var(--success)]">
                                 {technical.rsi}
                             </span>
+
                         </div>
 
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
+                        <div className="flex justify-between items-center">
+
+                            <span className="text-[var(--text-secondary)]">
                                 MACD
                             </span>
 
-                            <span>
+                            <span className="text-[var(--text-primary)]">
                                 {technical.macd}
                             </span>
+
                         </div>
 
                     </div>
 
                 ) : (
 
-                    <p className="text-slate-500">
+                    <p className="card-description">
                         Analyze a stock to view technical indicators.
                     </p>
 

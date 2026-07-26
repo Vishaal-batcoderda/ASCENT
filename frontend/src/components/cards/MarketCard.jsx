@@ -1,85 +1,97 @@
 import GlassCard from "../ui/GlassCard";
 
 function MarketCard({ market }) {
-
     return (
-
         <GlassCard>
 
-            <h2 className="text-xl font-semibold mb-5">
-                Market Overview
-            </h2>
+            <div className="mb-7">
 
-            {
-                market ? (
+                <p className="text-xs uppercase tracking-[0.2em] text-[var(--judgment)]">
+                    FACTS
+                </p>
 
-                    <div className="space-y-3">
+                <h2 className="card-title mt-2">
+                    Market Overview
+                </h2>
 
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
-                                Company
-                            </span>
+            </div>
 
-                            <span>
-                                {market.company}
-                            </span>
-                        </div>
+            {market ? (
 
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
-                                Price
-                            </span>
+                <div className="space-y-4">
 
-                            <span>
-                                ${market.current_price}
-                            </span>
-                        </div>
+                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
 
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
-                                Volume
-                            </span>
+                        <span className="text-[var(--text-secondary)]">
+                            Company
+                        </span>
 
-                            <span>
-                                {market.volume.toLocaleString()}
-                            </span>
-                        </div>
-
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
-                                52W High
-                            </span>
-
-                            <span>
-                                ${market.high_52_week}
-                            </span>
-                        </div>
-
-                        <div className="flex justify-between">
-                            <span className="text-slate-400">
-                                52W Low
-                            </span>
-
-                            <span>
-                                ${market.low_52_week}
-                            </span>
-                        </div>
+                        <span className="font-medium text-[var(--text-primary)]">
+                            {market.company}
+                        </span>
 
                     </div>
 
-                ) : (
+                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
 
-                    <p className="text-slate-500">
-                        Analyze a stock to view market data.
-                    </p>
+                        <span className="text-[var(--text-secondary)]">
+                            Price
+                        </span>
 
-                )
-            }
+                        <span className="font-semibold text-[var(--success)]">
+                            ${market.current_price}
+                        </span>
+
+                    </div>
+
+                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
+
+                        <span className="text-[var(--text-secondary)]">
+                            Volume
+                        </span>
+
+                        <span className="text-[var(--text-primary)]">
+                            {market.volume.toLocaleString()}
+                        </span>
+
+                    </div>
+
+                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
+
+                        <span className="text-[var(--text-secondary)]">
+                            52W High
+                        </span>
+
+                        <span className="text-[var(--text-primary)]">
+                            ${market.high_52_week}
+                        </span>
+
+                    </div>
+
+                    <div className="flex justify-between items-center">
+
+                        <span className="text-[var(--text-secondary)]">
+                            52W Low
+                        </span>
+
+                        <span className="text-[var(--text-primary)]">
+                            ${market.low_52_week}
+                        </span>
+
+                    </div>
+
+                </div>
+
+            ) : (
+
+                <p className="card-description">
+                    Analyze a stock to view market data.
+                </p>
+
+            )}
 
         </GlassCard>
-
     );
-
 }
 
 export default MarketCard;

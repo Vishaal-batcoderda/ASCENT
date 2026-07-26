@@ -11,10 +11,42 @@ from app.schemas.responses import AnalysisResponse
 from app.agents.planner_agent import planner_agent
 from app.graph.graph_builder import build_graph
 
+from fastapi.responses import StreamingResponse
+import json
+
 router = APIRouter(
     prefix="/stock",
     tags=["Stock"]
 )
+
+def build_analysis(request: AnalysisRequest):
+
+    plan = planner_agent.create_plan(
+        request.query
+    ).get("agents", ["report"])
+
+    graph = build_graph(plan)
+
+    initial_state = {
+        "query": request.query,
+        "ticker": request.ticker,
+        "period": request.period,
+        "sma_window": request.sma_window,
+        "ema_window": request.ema_window,
+        "rsi_window": request.rsi_window,
+        "macd_fast": request.macd_fast,
+        "macd_slow": request.macd_slow,
+        "bollinger_window": request.bollinger_window,
+        "market": None,
+        "technical": None,
+        "news": None,
+        "analysis": None,
+        "risk": None,
+        "reflection": None,
+        "report": None,
+    }
+
+    return graph, initial_state
 
 @router.get("/{ticker}", response_model=StockInfoResponse)
 def get_stock(ticker: str):
@@ -94,30 +126,9 @@ def get_bollinger(ticker: str,window: int = Query(default=20),period: str = Quer
 )
 def analyze_stock(request: AnalysisRequest):
 
-    plan = planner_agent.create_plan(request.query).get("agents", ["report"])
+    graph, initial_state = build_analysis(request)
 
-    graph = build_graph(plan)
-
-    result = graph.invoke(
-        {
-            "query": request.query,
-            "ticker": request.ticker,
-            "period": request.period,
-            "sma_window": request.sma_window,
-            "ema_window": request.ema_window,
-            "rsi_window": request.rsi_window,
-            "macd_fast": request.macd_fast,
-            "macd_slow": request.macd_slow,
-            "bollinger_window": request.bollinger_window,
-            "market": None,
-            "technical": None,
-            "news": None,
-            "analysis": None,
-            "risk": None,
-            "reflection": None,
-            "report": None,
-        }
-    )
+    result = graph.invoke(initial_state)
     
     history = None
 
@@ -146,3 +157,18 @@ def analyze_stock(request: AnalysisRequest):
 
             "report": result.get("report")
         }
+
+@router.post("/analyze/stream")
+async def analyze_stock_stream(request: AnalysisRequest):
+
+    graph, initial_state = build_analysis(request)
+
+    print("\n========== STREAM START ==========\n")
+
+    for event in graph.stream(initial_state):
+
+        print(event)
+
+    print("\n========== STREAM END ==========\n")
+
+    return {"status": "done"}

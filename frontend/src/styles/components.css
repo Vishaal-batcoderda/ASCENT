@@ -1,0 +1,141 @@
+/* ==========================================================
+   ASCENT Shared Components
+========================================================== */
+
+/* ---------- Card ---------- */
+
+.ascent-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+}
+
+
+/* ---------- Input ---------- */
+
+.ascent-input {
+    border: 1px solid var(--border);
+
+    background: var(--surface);
+
+    color: var(--text-primary);
+
+    border-radius: var(--radius-md);
+
+    padding: 12px 16px;
+
+    transition: var(--transition-normal);
+}
+
+.ascent-input::placeholder {
+    color: var(--text-muted);
+}
+
+.ascent-input:focus {
+    outline: none;
+
+    border-color: var(--success);
+}
+
+
+/* ---------- Button ---------- */
+.ascent-button {
+
+    border: 1px solid transparent;
+
+    padding: 8px;
+
+    border-radius: var(--radius-md);
+
+    background: var(--success);
+
+    color: #FBF8F1;
+
+    font-weight: 600;
+
+    transition: var(--transition-normal);
+
+    cursor: pointer;
+}
+
+.ascent-button:hover {
+
+    background: #2ff868;
+
+    transform: translateY(-1px);
+
+}
+
+.ascent-button:active {
+
+    transform: translateY(0);
+
+}
+
+.ascent-button:disabled {
+
+    opacity: .65;
+
+    cursor: not-allowed;
+
+}
+
+/* ==========================================================
+   Typography
+========================================================== */
+
+.page-title {
+    font-size: 3.75rem;
+    font-weight: 700;
+    line-height: 1;
+    letter-spacing: -0.04em;
+    color: var(--text-primary);
+}
+
+.page-subtitle {
+    margin-top: 0.75rem;
+
+    font-size: 1.25rem;
+
+    line-height: 1.6;
+
+    max-width: 720px;
+
+    color: var(--text-secondary);
+}
+
+.section-title {
+    font-size: 2rem;
+
+    font-weight: 650;
+
+    line-height: 1.2;
+
+    color: var(--text-primary);
+}
+
+.section-description {
+
+    margin-top: .5rem;
+
+    color: var(--text-secondary);
+
+    line-height: 1.7;
+}
+
+.card-title {
+
+    font-size: 1.75rem;
+
+    font-weight: 650;
+
+    color: var(--text-primary);
+}
+
+.card-description {
+
+    margin-top: .75rem;
+
+    color: var(--text-secondary);
+
+}

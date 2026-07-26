@@ -7,24 +7,27 @@ function NewsCard({ news }) {
 
         <GlassCard>
 
-            <h2 className="text-xl font-semibold mb-5">
-                News & Market Context
-            </h2>
+            <div className="mb-7">
+
+                <p className="section-label">
+                    CONTEXT
+                </p>
+
+                <h2 className="card-title mt-2">
+                    News & Market Context
+                </h2>
+
+            </div>
 
             {
+
                 news ? (
 
                     <article
                         className="
-                            prose
-                            prose-invert
                             max-w-none
-                            prose-headings:text-white
-                            prose-p:text-slate-300
-                            prose-strong:text-white
-                            prose-li:text-slate-300
-                            prose-ul:my-2
-                            prose-p:leading-7
+                            leading-8
+                            text-[var(--text-primary)]
                         "
                     >
 
@@ -38,7 +41,7 @@ function NewsCard({ news }) {
 
                 ) : (
 
-                    <p className="text-slate-500">
+                    <p className="card-description">
                         Analyze a stock to view the latest news summary.
                     </p>
 

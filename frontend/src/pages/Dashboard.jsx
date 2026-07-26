@@ -3,6 +3,7 @@ import { Search } from "lucide-react";
 
 import api from "../services/api";
 
+import Timeline from "../components/ui/Timeline";
 import GlowBackground from "../components/ui/GlowBackground";
 import GlassCard from "../components/ui/GlassCard";
 import PriceChartCard from "../components/cards/PriceChartCard";
@@ -19,7 +20,7 @@ function Dashboard() {
 
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
-
+    const [timelineProgress, setTimelineProgress] = useState(0);
     const [market, setMarket] = useState(null);
 
     const [technical, setTechnical] = useState(null);
@@ -37,6 +38,7 @@ function Dashboard() {
         try {
 
             setLoading(true);
+            setTimelineProgress(0);
             setMarket(null);
             setTechnical(null);
             setHistory([]);
@@ -53,7 +55,10 @@ function Dashboard() {
                 query
             }
             );
-
+            for (let i = 1; i <= 7; i++) {
+                await new Promise(resolve => setTimeout(resolve, 250));
+                setTimelineProgress(i);
+            }
             setMarket(response.data.market);
             setTechnical(response.data.technical);
             setHistory(response.data.history);
@@ -80,160 +85,185 @@ function Dashboard() {
     };
 
     return (
-    <>
-        <GlowBackground />
+        <>
+            <GlowBackground />
 
-        <main className="min-h-screen text-white px-8 py-8">
-
-        {/* Header */}
-        <div className="mb-10">
-            <h1 className="text-5xl font-bold">
-            ASCENT AI
-            </h1>
-
-            <p className="mt-2 text-slate-400">
-            Multi-Agent Stock Analysis Platform
-            </p>
-        </div>
-
-        {/* Search */}
-        <GlassCard className="mb-8">
-
-            <div className="flex flex-col gap-5">
-
-                <div>
-                <h2 className="text-2xl font-semibold">
-                    Analyze a Stock
-                </h2>
-
-                <p className="mt-1 text-slate-400">
-                    Ask ASCENT AI to analyze any stock using multiple AI agents.
-                </p>
-                </div>
-
-                <div className="grid grid-cols-12 gap-4">
-
-                <input
-                    type="text"
-                    value={ticker}
-                    onChange={(e) => setTicker(e.target.value.toUpperCase())}
-                    placeholder="Ticker (AAPL)"
-                    className="
-                    col-span-2
-                    rounded-xl
-                    border
-                    border-white/10
-                    bg-white/5
-                    px-4
-                    py-3
-                    outline-none
-                    transition
-                    focus:border-cyan-400
-                    "
-                />
-
-                <input
-                    type="text"
-                    value={query}
-                    onChange={(e) => setQuery(e.target.value)}
-                    placeholder="Analyze Apple completely..."
-                    className="
-                    col-span-8
-                    rounded-xl
-                    border
-                    border-white/10
-                    bg-white/5
-                    px-4
-                    py-3
-                    outline-none
-                    transition
-                    focus:border-cyan-400
-                    "
-                />
-
-                <button
-                    onClick={analyzeStock}
-                    disabled={loading}
-                    className="
-                    col-span-2
-                    rounded-xl
-                    bg-white
-                    text-black
-                    font-semibold
+            <main
+                className={`
+                    min-h-screen
+                    bg-[var(--bg)]
                     transition-all
-                    duration-300
-                    hover:scale-[1.01]
-                    hover:shadow-xl
-                    active:scale-95
-                    flex
-                    items-center
-                    justify-center
-                    gap-2
-                    "
+                    duration-500
+                    ${
+                        !market
+                            ? "flex items-center justify-center"
+                            : ""
+                    }
+                `}
+            >
+
+                <div
+                    className={`
+                        mx-auto
+                        max-w-7xl
+                        w-full
+                        px-8
+                        transition-all
+                        duration-500
+                        ${
+                            !market
+                                ? "max-w-5xl"
+                                : "py-8"
+                        }
+                    `}
                 >
-                    {loading ? (
+
+                    {/* Landing Section */}
+                    <div
+                        className={`
+                            transition-all
+                            duration-500
+                            ${
+                                !market
+                                    ? "text-center mb-12"
+                                    : "mb-10"
+                            }
+                        `}
+                    >
+
+                        <h1 className="page-title">
+                            ASCENT
+                        </h1>
+
+                        <p
+                            className={`
+                                page-subtitle
+                                ${
+                                    !market
+                                        ? "mx-auto max-w-xl"
+                                        : ""
+                                }
+                            `}
+                        >
+                            Professional investment research powered by transparent AI reasoning.
+                        </p>
+
+                    </div>
+
+                    {/* Search */}
+                    <GlassCard
+                        className={`
+                            ${
+                                !market
+                                    ? "max-w-3xl mx-auto"
+                                    : "mb-10"
+                            }
+                        `}
+                    >
+
+                        <div className="max-w-4xl">
+
+                            <h2 className="section-title">
+                                Research a Company
+                            </h2>
+
+                            <p className="section-description mt-3 max-w-3xl">
+                                Research any public company using transparent
+                                multi-agent AI reasoning.
+                            </p>
+
+                        </div>
+
+                        <div className="mt-8 space-y-4">
+
+                            <input
+                                type="text"
+                                value={ticker}
+                                onChange={(e) => setTicker(e.target.value.toUpperCase())}
+                                placeholder="Ticker (AAPL)"
+                                className="w-full ascent-input"
+                            />
+
+                            <input
+                                type="text"
+                                value={query}
+                                onChange={(e) => setQuery(e.target.value)}
+                                placeholder="Describe what you'd like ASCENT to investigate..."
+                                className="w-full ascent-input"
+                            />
+
+                            <button
+                                onClick={analyzeStock}
+                                disabled={loading}
+                                className="
+                                    ascent-button
+                                    flex
+                                    items-center
+                                    justify-center
+                                    gap-2
+                                    ml-auto
+                                    px-2
+                                "
+                            >
+                                {loading ? (
+                                    <>
+                                        <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
+                                        Analyzing...
+                                    </>
+                                ) : (
+                                    <>
+                                        <Search size={18} />
+                                        Analyze
+                                    </>
+                                )}
+                            </button>
+
+                        </div>
+
+                    </GlassCard>
+                    {(loading || market) && (
+
                         <>
-                            <div className="w-4 h-4 border-2 border-black border-t-transparent rounded-full animate-spin" />
-                            Analyzing...
+
+                            <Timeline completed={timelineProgress} />
+                                {timelineProgress === 7 && market && (
+                                    <>
+                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+
+                                            <MarketCard market={market} />
+
+                                            <TechnicalCard technical={technical} />
+
+                                        </div>
+
+                                        <div className="space-y-6">
+
+                                            <PriceChartCard history={history} />
+
+                                            <NewsCard news={news} />
+
+                                            <AnalysisCard analysis={analysis} />
+
+                                            <RiskCard risk={risk} />
+
+                                            <ReflectionCard reflection={reflection} />
+
+                                            <ReportCard report={report} />
+
+                                        </div>
+                                        
+                                    </>
+                                )}
+
                         </>
-                    ) : (
-                        <>
-                            <Search size={18} />
-                            Analyze
-                        </>
+
                     )}
-                </button>
 
                 </div>
 
-            </div>
+            </main>
 
-        </GlassCard>
-
-        {/* Market + Technical */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-
-            <MarketCard
-                market={market}
-            />
-
-            <TechnicalCard
-                technical={technical}
-            />
-
-        </div>
-
-        {/* Remaining Pipeline */}
-        <div className="space-y-6">
-
-            <PriceChartCard
-                history={history}
-            />
-
-            <NewsCard
-                news={news}
-            />
-
-            <AnalysisCard
-                analysis={analysis}
-            />
-
-            <RiskCard
-                risk={risk}
-            />
-
-            <ReflectionCard
-                reflection={reflection}
-            />
-
-            <ReportCard
-                report={report}
-            />
-
-        </div>
-
-        </main>
-    </>
+        </>
     );
 }
 
