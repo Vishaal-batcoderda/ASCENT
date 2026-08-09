@@ -25,7 +25,7 @@ function AnalysisCard({ analysis }) {
                 className="
                     max-w-none
                     leading-8
-                    text-[var(--text-primary)]
+                    text-(--text-primary)
                 "
             >
 

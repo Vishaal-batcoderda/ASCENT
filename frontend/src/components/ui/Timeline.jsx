@@ -28,7 +28,7 @@ function Timeline({ completed = 0 }) {
 
             </div>
 
-            <div className="rounded-2xl border border-[var(--border)] bg-[var(--surface)] p-6">
+            <div className="rounded-2xl border border-(--border) bg-(--surface) p-6">
 
                 {STEPS.map((step, index) => {
 
@@ -50,7 +50,7 @@ function Timeline({ completed = 0 }) {
 
                                     <CheckCircle2
                                         size={20}
-                                        className="text-[var(--success)]"
+                                        className="text-(--success)"
                                     />
 
                                 ) : active ? (
@@ -59,7 +59,7 @@ function Timeline({ completed = 0 }) {
                                         size={22}
                                         className="
                                             animate-spin
-                                            text-[var(--accent)]
+                                            text-(--accent)
                                         "
                                     />
 
@@ -67,7 +67,7 @@ function Timeline({ completed = 0 }) {
 
                                     <Circle
                                         size={20}
-                                        className="text-[var(--text-muted)]"
+                                        className="text-(--text-muted)"
                                     />
 
                                 )}
@@ -79,7 +79,7 @@ function Timeline({ completed = 0 }) {
                                             mt-2
                                             h-8
                                             w-px
-                                            bg-[var(--border)]
+                                            bg-(--border)
                                         "
                                     />
 
@@ -94,10 +94,10 @@ function Timeline({ completed = 0 }) {
                                 <p
                                     className={
                                                     done
-                                                        ? "font-medium text-[var(--text-primary)]"
+                                                        ? "font-medium text-(--text-primary)"
                                                         : active
-                                                        ? "font-medium text-[var(--accent)]"
-                                                        : "text-[var(--text-muted)]"
+                                                        ? "font-medium text-(--accent)"
+                                                        : "text-(--text-muted)"
                                                 }
                                 >
                                     {step}
