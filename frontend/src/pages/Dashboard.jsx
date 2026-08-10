@@ -1,7 +1,6 @@
 import { useState } from "react";
 import { Search } from "lucide-react";
-
-import api from "../services/api";
+import { saveReport } from "../services/api";
 
 import Timeline from "../components/ui/Timeline";
 import GlowBackground from "../components/ui/GlowBackground";
@@ -30,6 +29,7 @@ function Dashboard() {
     const [risk, setRisk] = useState(null);
     const [reflection, setReflection] = useState(null);
     const [report, setReport] = useState("");
+    const [reportId, setReportId] = useState(null);
 
     const analyzeStock = async () => {
 
@@ -60,8 +60,7 @@ function Dashboard() {
             });
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
-            while (true) 
-            {
+            while (true) {
 
                 const { value, done } = await reader.read();
 
@@ -69,8 +68,8 @@ function Dashboard() {
 
                 const chunk = decoder.decode(value);
                 const messages = chunk
-                .split("\n\n")
-                .filter(msg => msg.startsWith("data: "));
+                    .split("\n\n")
+                    .filter(msg => msg.startsWith("data: "));
                 for (const message of messages) {
 
                     const event = JSON.parse(
@@ -79,8 +78,7 @@ function Dashboard() {
                     if (event.type === "progress") {
                         setTimelineProgress(event.completed);
                     }
-                    else if (event.type === "complete")
-                    {
+                    else if (event.type === "complete") {
                         setMarket(event.result.market);
                         setTechnical(event.result.technical);
                         setHistory(event.result.history);
@@ -89,6 +87,20 @@ function Dashboard() {
                         setRisk(event.result.risk);
                         setReflection(event.result.reflection);
                         setReport(event.result.report);
+                        const savedReport = await saveReport({
+                            ticker,
+                            company: event.result.market?.company ?? null,
+                            query,
+                            market: event.result.market,
+                            technical: event.result.technical,
+                            history: event.result.history,
+                            news: event.result.news,
+                            analysis: event.result.analysis,
+                            risk: event.result.risk,
+                            reflection: event.result.reflection,
+                            report: event.result.report,
+                        });
+                        setReportId(savedReport.data.id);
                         setLoading(false);
                     }
                     console.log(event);
@@ -100,6 +112,8 @@ function Dashboard() {
         catch (error) {
 
             console.error(error);
+
+            setLoading(false);
 
         }
     };
@@ -114,10 +128,9 @@ function Dashboard() {
                     bg-[var(--bg)]
                     transition-all
                     duration-500
-                    ${
-                        !market
-                            ? "flex items-center justify-center"
-                            : ""
+                    ${!market
+                        ? "flex items-center justify-center"
+                        : ""
                     }
                 `}
             >
@@ -130,10 +143,9 @@ function Dashboard() {
                         px-8
                         transition-all
                         duration-500
-                        ${
-                            !market
-                                ? "max-w-5xl"
-                                : "py-8"
+                        ${!market
+                            ? "max-w-5xl"
+                            : "py-8"
                         }
                     `}
                 >
@@ -143,10 +155,9 @@ function Dashboard() {
                         className={`
                             transition-all
                             duration-500
-                            ${
-                                !market
-                                    ? "text-center mb-12"
-                                    : "mb-10"
+                            ${!market
+                                ? "text-center mb-12"
+                                : "mb-10"
                             }
                         `}
                     >
@@ -158,10 +169,9 @@ function Dashboard() {
                         <p
                             className={`
                                 page-subtitle
-                                ${
-                                    !market
-                                        ? "mx-auto max-w-xl"
-                                        : ""
+                                ${!market
+                                    ? "mx-auto max-w-xl"
+                                    : ""
                                 }
                             `}
                         >
@@ -173,10 +183,9 @@ function Dashboard() {
                     {/* Search */}
                     <GlassCard
                         className={`
-                            ${
-                                !market
-                                    ? "max-w-3xl mx-auto"
-                                    : "mb-10"
+                            ${!market
+                                ? "max-w-3xl mx-auto"
+                                : "mb-10"
                             }
                         `}
                     >
@@ -246,34 +255,37 @@ function Dashboard() {
                         <>
 
                             <Timeline completed={timelineProgress} />
-                                {timelineProgress === 7 && market && (
-                                    <>
-                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                            {timelineProgress === 7 && market && (
+                                <>
+                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
 
-                                            <MarketCard market={market} />
+                                        <MarketCard market={market} />
 
-                                            <TechnicalCard technical={technical} />
+                                        <TechnicalCard technical={technical} />
 
-                                        </div>
+                                    </div>
 
-                                        <div className="space-y-6">
+                                    <div className="space-y-6">
 
-                                            <PriceChartCard history={history} />
+                                        <PriceChartCard history={history} />
 
-                                            <NewsCard news={news} />
+                                        <NewsCard news={news} />
 
-                                            <AnalysisCard analysis={analysis} />
+                                        <AnalysisCard analysis={analysis} />
 
-                                            <RiskCard risk={risk} />
+                                        <RiskCard risk={risk} />
 
-                                            <ReflectionCard reflection={reflection} />
+                                        <ReflectionCard reflection={reflection} />
 
-                                            <ReportCard report={report} />
+                                        <ReportCard
+                                            report={report}
+                                            reportId={reportId}
+                                        />
 
-                                        </div>
-                                        
-                                    </>
-                                )}
+                                    </div>
+
+                                </>
+                            )}
 
                         </>
 

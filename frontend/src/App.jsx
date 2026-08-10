@@ -7,6 +7,10 @@ import {
 
 import AppShell from "./components/layout/AppShell";
 import Dashboard from "./pages/Dashboard";
+import Reports from "./pages/Reports";
+import ReportDetail from "./pages/ReportDetail";
+import Methodology from "./pages/Methodology";
+import About from "./pages/About";
 
 function PlaceholderPage({ title }) {
 
@@ -44,24 +48,23 @@ function App() {
                     />
 
                     <Route
+                        path="/reports/:id"
+                        element={<ReportDetail />}
+                    />
+
+                    <Route
                         path="/reports"
-                        element={
-                            <PlaceholderPage title="Reports" />
-                        }
+                        element={<Reports />}
                     />
 
                     <Route
                         path="/methodology"
-                        element={
-                            <PlaceholderPage title="Methodology" />
-                        }
+                        element={<Methodology />}
                     />
 
                     <Route
                         path="/about"
-                        element={
-                            <PlaceholderPage title="About" />
-                        }
+                        element={<About />}
                     />
 
                     <Route

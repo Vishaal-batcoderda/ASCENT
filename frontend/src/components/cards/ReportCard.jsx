@@ -1,58 +1,135 @@
 import ReactMarkdown from "react-markdown";
-import GlassCard from "../ui/GlassCard";
+import { Download } from "lucide-react";
 
-function ReportCard({ report }) {
+import GlassCard from "../ui/GlassCard";
+import api from "../../services/api";
+
+function ReportCard({ report, reportId }) {
+
+    const exportPDF = async () => {
+
+        try {
+
+            const response = await api.get(
+                `/reports/${reportId}/pdf`,
+                {
+                    responseType: "blob",
+                }
+            );
+
+            const url = window.URL.createObjectURL(
+                new Blob(
+                    [response.data],
+                    {
+                        type: "application/pdf",
+                    }
+                )
+            );
+
+            const link = document.createElement("a");
+
+            link.href = url;
+            link.download = "ASCENT_Investment_Report.pdf";
+
+            document.body.appendChild(link);
+
+            link.click();
+
+            link.remove();
+
+            window.URL.revokeObjectURL(url);
+
+        } catch (error) {
+
+            console.error(
+                "Failed to export PDF:",
+                error
+            );
+
+        }
+
+    };
+
 
     return (
 
         <GlassCard>
 
-            <div className="mb-7">
+            <div className="mb-7 flex items-start justify-between gap-6">
 
-                <p className="section-label">
-                    VERDICT
-                </p>
+                <div>
 
-                <h2 className="card-title mt-2">
-                    Investment Report
-                </h2>
+                    <p className="section-label">
+                        VERDICT
+                    </p>
 
-            </div>
+                    <h2 className="card-title mt-2">
+                        Investment Report
+                    </h2>
 
-            {
+                </div>
 
-                report ? (
 
-                    <article
+                {report && reportId && (
+
+                    <button
+                        onClick={exportPDF}
                         className="
-                            max-w-none
-                            leading-8
-                            text-[var(--text-primary)]
+                            flex
+                            items-center
+                            gap-2
+                            rounded-lg
+                            border
+                            border-[var(--border)]
+                            bg-[var(--surface)]
+                            px-4
+                            py-2
+                            text-sm
+                            text-[var(--text-secondary)]
+                            transition-colors
+                            hover:bg-[var(--card)]
+                            hover:text-[var(--text-primary)]
                         "
                     >
 
-                        <ReactMarkdown>
+                        <Download size={16} />
 
-                            {report}
+                        Export PDF
 
-                        </ReactMarkdown>
+                    </button>
 
-                    </article>
+                )}
 
-                ) : (
+            </div>
 
-                    <p className="card-description">
-                        Analyze a stock to generate an AI report.
-                    </p>
 
-                )
+            {report ? (
 
-            }
+                <article
+                    className="
+                        max-w-none
+                        leading-8
+                        text-[var(--text-primary)]
+                    "
+                >
+
+                    <ReactMarkdown>
+                        {report}
+                    </ReactMarkdown>
+
+                </article>
+
+            ) : (
+
+                <p className="card-description">
+                    Analyze a stock to generate an AI report.
+                </p>
+
+            )}
 
         </GlassCard>
 
     );
-
 }
 
 export default ReportCard;
