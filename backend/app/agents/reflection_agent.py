@@ -51,6 +51,7 @@ class ReflectionAgent:
         response = llm_service.chat(
             prompt,
             REFLECTION_SYSTEM_PROMPT,
+            json_mode=True
         )
 
         try:

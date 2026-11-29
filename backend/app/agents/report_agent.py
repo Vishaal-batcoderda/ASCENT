@@ -118,6 +118,7 @@ class ReportAgent:
         report = llm_service.chat(
             prompt,
             REPORT_SYSTEM_PROMPT,
+            max_tokens=2000
         )
 
         return report

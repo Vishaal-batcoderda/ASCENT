@@ -17,7 +17,7 @@ class LLMService:
             base_url="https://api.groq.com/openai/v1"
         )
 
-    def chat(self, prompt: str, system_prompt: str | None = None) -> str:
+    def chat(self,prompt: str,system_prompt: str | None = None,json_mode: bool = False,max_tokens: int = 1000) -> str:
 
         messages = []
 
@@ -35,15 +35,35 @@ class LLMService:
                 "content": prompt
             }
         )
+        response_kwargs = {
+            "model": LLM_MODEL,
+            "messages": messages,
+            "temperature": 0.2,
+            "max_tokens": max_tokens
+        }
 
-        response = self.client.chat.completions.create(
-            model=LLM_MODEL,
-            messages=messages,
-            temperature=0.2,
-            max_tokens=1000
-        )
+        if json_mode:
+            response_kwargs["response_format"] = {"type": "json_object"}
 
-        return response.choices[0].message.content
+        response = self.client.chat.completions.create(**response_kwargs)
 
+        if not response.choices:
+            raise RuntimeError("LLM returned no response choices.")
+
+        choice = response.choices[0]
+
+        if choice.finish_reason == "length":
+            raise RuntimeError(
+                "LLM response was truncated before completion."
+            )
+
+        content = choice.message.content
+
+        if content is None or not content.strip():
+            raise RuntimeError(
+                "LLM returned an empty response."
+            )
+
+        return content
 
 llm_service = LLMService()
