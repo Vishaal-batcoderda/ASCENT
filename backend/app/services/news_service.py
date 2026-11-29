@@ -5,37 +5,62 @@ class NewsService:
 
     def get_news(self, ticker: str, limit: int = 5):
 
-        stock = yf.Ticker(ticker)
+        if limit <= 0:
+            return []
 
-        news = stock.news
+        stock = yf.Ticker(ticker)
+        news = stock.news or []
 
         articles = []
-        count = 0
 
         for article in news:
 
-            if count >= limit:
+            if len(articles) >= limit:
                 break
 
-            content = article.get("content", {})
-            title = content.get("title", "")
-            summary = content.get("summary", "")
+            if not isinstance(article, dict):
+                continue
 
-            text = f"{title} {summary}".lower()
+            # Support both nested and legacy formats.
+            content = article.get("content") or article
 
-            # if ticker.lower() not in text:
-            #     continue
+            if not isinstance(content, dict):
+                continue
 
-            articles.append(
-                            {
-                                "title": title,
-                                "summary": summary,
-                                "publisher": content.get("provider", {}).get("displayName"),
-                                "published": content.get("pubDate"),
-                                "url": content.get("canonicalUrl", {}).get("url")
-                            }
-                        )
-            count += 1
+            provider = content.get("provider") or {}
+            canonical_url = content.get("canonicalUrl") or {}
+
+            title = content.get("title") or ""
+            summary = content.get("summary") or ""
+
+            # Ignore unusable articles.
+            if not title.strip() and not summary.strip():
+                continue
+
+            publisher = (
+                provider.get("displayName")
+                if isinstance(provider, dict)
+                else None
+            ) or content.get("publisher")
+
+            url = (
+                canonical_url.get("url")
+                if isinstance(canonical_url, dict)
+                else None
+            ) or content.get("link")
+
+            published = (
+                content.get("pubDate")
+                or content.get("providerPublishTime")
+            )
+
+            articles.append({
+                "title": title,
+                "summary": summary,
+                "publisher": publisher,
+                "published": published,
+                "url": url,
+            })
 
         return articles
 
