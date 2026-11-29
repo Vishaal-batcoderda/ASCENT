@@ -1,16 +1,16 @@
 import { CheckCircle2, Circle, Loader2 } from "lucide-react";
 
-const STEPS = [
-    "Market Data",
-    "Technical Analysis",
-    "News Research",
-    "AI Analysis",
-    "Risk Assessment",
-    "Reflection",
-    "Investment Report",
-];
+const AGENT_LABELS = {
+    market: "Market Data",
+    technical: "Technical Analysis",
+    news: "News Research",
+    analysis: "AI Analysis",
+    risk: "Risk Assessment",
+    reflection: "Reflection",
+    report: "Investment Report",
+};
 
-function Timeline({ completed = 0 }) {
+function Timeline({ agents = [], completed = 0 }) {
 
     return (
 
@@ -30,16 +30,18 @@ function Timeline({ completed = 0 }) {
 
             <div className="rounded-2xl border border-(--border) bg-(--surface) p-6">
 
-                {STEPS.map((step, index) => {
+                {agents.map((agent, index) => {
+
+                    const step = AGENT_LABELS[agent] ?? agent;
 
                     const done = index < completed;
                     const active = index === completed;
-                    const last = index === STEPS.length - 1;
+                    const last = index === agents.length - 1;
 
                     return (
 
                         <div
-                            key={step}
+                            key={agent}
                             className="flex gap-4"
                         >
 

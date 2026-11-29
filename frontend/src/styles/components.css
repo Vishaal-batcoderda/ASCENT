@@ -139,3 +139,29 @@
     color: var(--text-secondary);
 
 }
+
+/* ==========================
+   Research Results Reveal
+========================== */
+
+@keyframes ascent-results-reveal {
+    from {
+        opacity: 0;
+        transform: translateY(20px);
+    }
+
+    to {
+        opacity: 1;
+        transform: translateY(0);
+    }
+}
+
+.ascent-results-reveal {
+    animation: ascent-results-reveal 500ms ease-out both;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .ascent-results-reveal {
+        animation: none;
+    }
+}

@@ -20,6 +20,8 @@ function Dashboard() {
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
     const [timelineProgress, setTimelineProgress] = useState(0);
+    const [executionPlan, setExecutionPlan] = useState([]);
+    const [analysisComplete, setAnalysisComplete] = useState(false);
     const [market, setMarket] = useState(null);
 
     const [technical, setTechnical] = useState(null);
@@ -39,6 +41,9 @@ function Dashboard() {
 
             setLoading(true);
             setTimelineProgress(0);
+            setExecutionPlan([]);
+            setAnalysisComplete(false);
+            setReportId(null);
             setMarket(null);
             setTechnical(null);
             setHistory([]);
@@ -60,22 +65,31 @@ function Dashboard() {
             });
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
+            let buffer = "";
+
             while (true) {
 
                 const { value, done } = await reader.read();
 
                 if (done) break;
 
-                const chunk = decoder.decode(value);
-                const messages = chunk
-                    .split("\n\n")
-                    .filter(msg => msg.startsWith("data: "));
+                buffer += decoder.decode(value, { stream: true });
+
+                const parts = buffer.split("\n\n");
+
+                buffer = parts.pop();
+
+                const messages = parts.filter(msg => msg.startsWith("data: "));
+
                 for (const message of messages) {
 
                     const event = JSON.parse(
                         message.replace("data: ", "")
                     );
-                    if (event.type === "progress") {
+                    if (event.type === "plan") {
+                        setExecutionPlan(event.agents);
+                    }
+                    else if (event.type === "progress") {
                         setTimelineProgress(event.completed);
                     }
                     else if (event.type === "complete") {
@@ -87,6 +101,7 @@ function Dashboard() {
                         setRisk(event.result.risk);
                         setReflection(event.result.reflection);
                         setReport(event.result.report);
+                        setAnalysisComplete(true);
                         const savedReport = await saveReport({
                             ticker,
                             company: event.result.market?.company ?? null,
@@ -128,7 +143,7 @@ function Dashboard() {
                     bg-[var(--bg)]
                     transition-all
                     duration-500
-                    ${!market
+                    ${!analysisComplete
                         ? "flex items-center justify-center"
                         : ""
                     }
@@ -143,7 +158,7 @@ function Dashboard() {
                         px-8
                         transition-all
                         duration-500
-                        ${!market
+                        ${!analysisComplete
                             ? "max-w-5xl"
                             : "py-8"
                         }
@@ -155,7 +170,7 @@ function Dashboard() {
                         className={`
                             transition-all
                             duration-500
-                            ${!market
+                            ${!analysisComplete
                                 ? "text-center mb-12"
                                 : "mb-10"
                             }
@@ -169,7 +184,7 @@ function Dashboard() {
                         <p
                             className={`
                                 page-subtitle
-                                ${!market
+                                ${!analysisComplete
                                     ? "mx-auto max-w-xl"
                                     : ""
                                 }
@@ -183,7 +198,7 @@ function Dashboard() {
                     {/* Search */}
                     <GlassCard
                         className={`
-                            ${!market
+                            ${!analysisComplete
                                 ? "max-w-3xl mx-auto"
                                 : "mb-10"
                             }
@@ -250,41 +265,40 @@ function Dashboard() {
                         </div>
 
                     </GlassCard>
-                    {(loading || market) && (
+                    {(loading || analysisComplete) && (
 
                         <>
 
-                            <Timeline completed={timelineProgress} />
-                            {timelineProgress === 7 && market && (
-                                <>
-                                    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
-
-                                        <MarketCard market={market} />
-
-                                        <TechnicalCard technical={technical} />
-
-                                    </div>
+                            <Timeline
+                                agents={executionPlan}
+                                completed={timelineProgress}
+                            />
+                            {analysisComplete && (
+                                <div className="ascent-results-reveal">
+                                    {(market || technical) && (
+                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                                            {market && <MarketCard market={market} />}
+                                            {technical && <TechnicalCard technical={technical} />}
+                                        </div>
+                                    )}
 
                                     <div className="space-y-6">
+                                        {history?.length > 0 && <PriceChartCard history={history} />}
 
-                                        <PriceChartCard history={history} />
+                                        {news && <NewsCard news={news} />}
 
-                                        <NewsCard news={news} />
+                                        {analysis && <AnalysisCard analysis={analysis} />}
 
-                                        <AnalysisCard analysis={analysis} />
+                                        {risk && <RiskCard risk={risk} />}
 
-                                        <RiskCard risk={risk} />
+                                        {reflection && <ReflectionCard reflection={reflection} />}
 
-                                        <ReflectionCard reflection={reflection} />
-
-                                        <ReportCard
-                                            report={report}
-                                            reportId={reportId}
-                                        />
-
+                                        {report && (
+                                            <ReportCard report={report} reportId={reportId} />
+                                        )}
                                     </div>
 
-                                </>
+                                </div>
                             )}
 
                         </>

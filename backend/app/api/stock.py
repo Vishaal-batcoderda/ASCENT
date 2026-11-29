@@ -9,7 +9,7 @@ from app.schemas.responses import (
 from app.schemas.requests import AnalysisRequest
 from app.schemas.responses import AnalysisResponse
 from app.agents.planner_agent import planner_agent
-from app.graph.graph_builder import build_graph
+from app.graph.graph_builder import build_graph, resolve_plan
 
 from fastapi.responses import StreamingResponse
 import json
@@ -25,7 +25,8 @@ def build_analysis(request: AnalysisRequest):
         request.query
     ).get("agents", ["report"])
 
-    graph = build_graph(plan)
+    resolved_plan = resolve_plan(plan)
+    graph = build_graph(resolved_plan)
 
     initial_state = {
         "query": request.query,
@@ -46,7 +47,7 @@ def build_analysis(request: AnalysisRequest):
         "report": None,
     }
 
-    return graph, initial_state
+    return graph, initial_state, resolved_plan
 
 def format_analysis_response(result):
 
@@ -54,7 +55,7 @@ def format_analysis_response(result):
 
     if result.get("market"):
 
-        history_df = result["market"]["history"].reset_index()
+        history_df = result["market"]["history"].dropna().reset_index()
 
         history_df["Date"] = history_df["Date"].astype(str)
 
@@ -72,8 +73,16 @@ def format_analysis_response(result):
     }
 
 async def event_generator(request: AnalysisRequest):
+    graph, initial_state, resolved_plan = build_analysis(request)
 
-    graph, initial_state = build_analysis(request)
+    yield(
+            "data: "
+            + json.dumps({
+                "type": "plan",
+                "agents": resolved_plan
+            })
+            + "\n\n"
+        )
 
     completed = 0
 
@@ -187,7 +196,7 @@ def get_bollinger(ticker: str,window: int = Query(default=20),period: str = Quer
 )
 def analyze_stock(request: AnalysisRequest):
 
-    graph, initial_state = build_analysis(request)
+    graph, initial_state, _ = build_analysis(request)
 
     result = graph.invoke(initial_state)
     
