@@ -1,8 +1,26 @@
 import json
+from typing import Literal
+from pydantic import BaseModel, Field, ValidationError
 
 from app.services.llm_service import llm_service
 from app.prompts.risk_prompt import RISK_SYSTEM_PROMPT
 
+RiskLevel = Literal["Low", "Medium", "High"]
+
+
+class RiskDimensions(BaseModel):
+    technical: RiskLevel
+    market: RiskLevel
+    news: RiskLevel
+    analysis: RiskLevel
+
+
+class RiskAssessment(BaseModel):
+    level: RiskLevel
+    confidence: int = Field(strict=True, ge=0, le=100)
+    dimensions: RiskDimensions
+    summary: str = Field(min_length=1)
+    factors: list[str]
 
 class RiskAgent:
 
@@ -46,15 +64,22 @@ class RiskAgent:
         response = llm_service.chat(
             prompt,
             RISK_SYSTEM_PROMPT,
+            json_mode=True,
         )
 
         try:
-            return json.loads(response)
-        
-        except json.JSONDecodeError:
-            print("RiskAgent failed to parse LLM response:")
-            print(response)
-            
+            parsed = json.loads(response)
+
+            validated = RiskAssessment(**parsed)
+
+            return validated.dict()
+
+        except (ValueError, TypeError, ValidationError) as exc:
+            print(
+                f"RiskAgent returned an invalid assessment: "
+                f"{type(exc).__name__}"
+            )
+
             return {
                 "level": "Unknown",
                 "confidence": 0,
@@ -64,7 +89,10 @@ class RiskAgent:
                     "news": "Unknown",
                     "analysis": "Unknown",
                 },
-                "summary": "The risk assessment could not be generated.",
+                "summary": (
+                    "The risk assessment could not be generated "
+                    "reliably from the available information."
+                ),
                 "factors": [],
             }
 

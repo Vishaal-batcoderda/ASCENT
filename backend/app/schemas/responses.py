@@ -9,6 +9,7 @@ class StockInfoResponse(BaseModel):
     ticker: str
     company: str | None
     current_price: float | None
+    price_source: str | None = None
     market_cap: int | None
     volume: int | None
     high_52_week: float | None

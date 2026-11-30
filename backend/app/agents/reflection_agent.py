@@ -1,8 +1,25 @@
 import json
+from typing import Literal
 
+from pydantic import BaseModel, Field, ConfigDict, ValidationError
 from app.services.llm_service import llm_service
 from app.prompts.reflection_prompt import REFLECTION_SYSTEM_PROMPT
 
+
+class ReflectionAssessment(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    overall_quality: Literal[
+        "Excellent", "Good", "Fair", "Poor"
+    ]
+
+    confidence: int = Field(strict=True, ge=0, le=100)
+
+    summary: str = Field(min_length=1)
+    strengths: list[str]
+    weaknesses: list[str]
+    missing_information: list[str]
+    verdict: str = Field(min_length=1)
 
 class ReflectionAgent:
 
@@ -55,20 +72,28 @@ class ReflectionAgent:
         )
 
         try:
-            return json.loads(response)
+            parsed = json.loads(response)
 
-        except json.JSONDecodeError:
-            print("ReflectionAgent failed to parse LLM response:")
-            print(response)
-            
+            validated = ReflectionAssessment.model_validate(parsed)
+
+            return validated.model_dump()
+
+        except (ValueError, TypeError) as exc:
+            print(
+                "ReflectionAgent returned invalid data: "
+                f"{type(exc).__name__}"
+            )
+
             return {
                 "overall_quality": "Unknown",
                 "confidence": 0,
-                "summary": "Reflection could not be generated.",
+                "summary": (
+                    "Reflection could not be generated reliably."
+                ),
                 "strengths": [],
                 "weaknesses": [],
                 "missing_information": [],
-                "verdict": ""
+                "verdict": "Assessment unavailable."
             }
 
 

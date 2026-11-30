@@ -1,9 +1,15 @@
 from fastapi import HTTPException
+import numpy as np
 import pandas as pd
 
 
 class TechnicalService:
     def _validate_window(self, history: pd.DataFrame, window: int):
+        if window <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Window size ({window}) must be greater than 0."
+            )
         if len(history) < window:
             raise HTTPException(
                 status_code=400,
@@ -36,7 +42,16 @@ class TechnicalService:
         return ema
     
     def calculate_rsi(self, history: pd.DataFrame, window: int = 14):
-        self._validate_window(history, window)
+        if window <= 0:
+            raise HTTPException(
+                status_code=400,
+                detail=f"Window size ({window}) must be greater than 0."
+            )
+        if len(history) < window + 1:
+            raise HTTPException(
+                status_code=400,
+                detail=f"RSI with window size ({window}) requires at least {window + 1} trading days of historical data (got {len(history)})."
+            )
 
         delta = history["Close"].diff()
 
@@ -46,9 +61,19 @@ class TechnicalService:
         avg_gain = gain.rolling(window=window).mean()
         avg_loss = loss.rolling(window=window).mean()
 
-        rs = avg_gain / avg_loss
+        rsi = pd.Series(np.nan, index=history.index, dtype=float)
+        valid = avg_gain.notna() & avg_loss.notna()
 
-        rsi = 100 - (100 / (1 + rs))
+        both_zero = valid & (avg_gain == 0) & (avg_loss == 0)
+        zero_loss = valid & (avg_gain > 0) & (avg_loss == 0)
+        zero_gain = valid & (avg_gain == 0) & (avg_loss > 0)
+        normal = valid & (avg_gain > 0) & (avg_loss > 0)
+
+        rs = avg_gain[normal] / avg_loss[normal]
+        rsi.loc[normal] = 100 - (100 / (1 + rs))
+        rsi.loc[zero_loss] = 100.0
+        rsi.loc[zero_gain] = 0.0
+        rsi.loc[both_zero] = 50.0
 
         return rsi
     
