@@ -1,6 +1,6 @@
 from io import BytesIO
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Path
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 import re
@@ -74,7 +74,7 @@ def get_reports(
     response_model=ReportResponse
 )
 def get_report(
-    report_id: int,
+    report_id: int = Path(..., gt=0),
     db: Session = Depends(get_db)
 ):
 
@@ -119,6 +119,15 @@ def add_page_number(canvas, doc):
 
     canvas.restoreState()
 
+def _format_inline(text):
+    """Escape HTML-special chars, then apply bold-italic Markdown formatting."""
+    text = escape(text)
+    # Handle ***bold italic*** before ** and * to avoid mismatched tags
+    text = re.sub(r"\*\*\*(.*?)\*\*\*", r"<b><i>\1</i></b>", text)
+    text = re.sub(r"\*\*(.*?)\*\*", r"<b>\1</b>", text)
+    text = re.sub(r"\*(.*?)\*", r"<i>\1</i>", text)
+    return text
+
 def markdown_to_story(markdown_text, section_style, body_style):
     story = []
 
@@ -138,19 +147,7 @@ def markdown_to_story(markdown_text, section_style, body_style):
             for line in paragraph_lines
         )
 
-        text = escape(text)
-
-        text = re.sub(
-            r"\*\*(.*?)\*\*",
-            r"<b>\1</b>",
-            text
-        )
-
-        text = re.sub(
-            r"\*(.*?)\*",
-            r"<i>\1</i>",
-            text
-        )
+        text = _format_inline(text)
 
         story.append(
             Paragraph(
@@ -169,19 +166,7 @@ def markdown_to_story(markdown_text, section_style, body_style):
 
         for item in bullet_items:
 
-            text = escape(item.strip())
-
-            text = re.sub(
-                r"\*\*(.*?)\*\*",
-                r"<b>\1</b>",
-                text
-            )
-
-            text = re.sub(
-                r"\*(.*?)\*",
-                r"<i>\1</i>",
-                text
-            )
+            text = _format_inline(item.strip())
 
             items.append(
                 ListItem(
@@ -229,7 +214,7 @@ def markdown_to_story(markdown_text, section_style, body_style):
 
             story.append(
                 Paragraph(
-                    escape(heading),
+                    _format_inline(heading),
                     section_style
                 )
             )
@@ -387,11 +372,11 @@ def build_report_pdf(report):
     metadata = [
         [
             Paragraph(
-                f"<b>{report.ticker}</b>",
+                f"<b>{escape(str(report.ticker))}</b>",
                 body_style
             ),
             Paragraph(
-                report.company or "Company",
+                escape(str(report.company or "Company")),
                 body_style
             ),
         ],
@@ -401,7 +386,7 @@ def build_report_pdf(report):
                 small_style
             ),
             Paragraph(
-                report.query,
+                escape(str(report.query)),
                 small_style
             ),
         ],
@@ -506,21 +491,21 @@ def build_report_pdf(report):
             [
                 Paragraph("<b>Risk Level</b>", body_style),
                 Paragraph(
-                    str(risk.get("level", "N/A")),
+                    escape(str(risk.get("level", "N/A"))),
                     body_style
                 ),
             ],
             [
                 Paragraph("<b>Confidence</b>", body_style),
                 Paragraph(
-                    f"{risk.get('confidence', 'N/A')}%",
+                    f"{escape(str(risk.get('confidence', 'N/A')))}%",
                     body_style
                 ),
             ],
             [
                 Paragraph("<b>Summary</b>", body_style),
                 Paragraph(
-                    str(risk.get("summary", "N/A")),
+                    escape(str(risk.get("summary", "N/A"))),
                     body_style
                 ),
             ],
@@ -605,12 +590,12 @@ def build_report_pdf(report):
             Paragraph(
                 (
                     f"<b>Quality:</b> "
-                    f"{reflection.get('overall_quality', 'N/A')}"
+                    f"{escape(str(reflection.get('overall_quality', 'N/A')))}"
                     f"<br/>"
                     f"<b>Confidence:</b> "
-                    f"{reflection.get('confidence', 'N/A')}%"
+                    f"{escape(str(reflection.get('confidence', 'N/A')))}%"
                     f"<br/><br/>"
-                    f"{reflection.get('summary', '')}"
+                    f"{escape(str(reflection.get('summary', '')))}"
                 ),
                 body_style
             )
@@ -631,7 +616,7 @@ def build_report_pdf(report):
     "/{report_id}/pdf"
 )
 def export_report_pdf(
-    report_id: int,
+    report_id: int = Path(..., gt=0),
     db: Session = Depends(get_db)
 ):
 
