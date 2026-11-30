@@ -8,8 +8,16 @@ class NewsService:
         if limit <= 0:
             return []
 
-        stock = yf.Ticker(ticker)
-        news = stock.news or []
+        try:
+            stock = yf.Ticker(ticker)
+            news = stock.news or []
+
+        except Exception as exc:
+            print(
+                f"News retrieval unavailable for {ticker}: "
+                f"{type(exc).__name__}"
+            )
+            return []
 
         articles = []
 

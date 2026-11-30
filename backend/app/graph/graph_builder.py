@@ -170,6 +170,11 @@ def resolve_plan(plan: list[str]) -> list[str]:
 
     def add_agent(agent: str):
 
+        if agent not in AGENT_NODES:
+            raise ValueError(
+                f"Unknown agent in execution plan: {agent}"
+            )
+
         if agent in resolved:
             return
 

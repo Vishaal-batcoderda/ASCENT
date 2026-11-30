@@ -10,7 +10,11 @@ const AGENT_LABELS = {
     report: "Investment Report",
 };
 
-function Timeline({ agents = [], completed = 0 }) {
+function Timeline({
+    agents = [],
+    completed = 0,
+    finished = false
+}) {
 
     return (
 
@@ -35,7 +39,7 @@ function Timeline({ agents = [], completed = 0 }) {
                     const step = AGENT_LABELS[agent] ?? agent;
 
                     const done = index < completed;
-                    const active = index === completed;
+                    const active = !finished && index === completed;
                     const last = index === agents.length - 1;
 
                     return (
@@ -91,7 +95,7 @@ function Timeline({ agents = [], completed = 0 }) {
 
                             {/* Text */}
 
-                            <div className="pb-8">
+                            <div className={last ? "pb-0" : "pb-8"}>
 
                                 <p
                                     className={

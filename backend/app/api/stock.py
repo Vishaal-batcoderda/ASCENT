@@ -14,6 +14,10 @@ from app.graph.graph_builder import build_graph, resolve_plan
 from fastapi.responses import StreamingResponse
 import json
 
+import logging
+
+logger = logging.getLogger(__name__)
+
 router = APIRouter(
     prefix="/stock",
     tags=["Stock"]
@@ -25,6 +29,15 @@ def build_analysis(request: AnalysisRequest):
         request.query
     ).get("agents", ["report"])
 
+    if not isinstance(plan, list) or not plan:
+        raise ValueError(
+            "Planner returned an invalid or empty execution plan."
+        )
+
+    if not all(isinstance(agent, str) for agent in plan):
+        raise ValueError(
+            "Planner returned invalid agent identifiers."
+        )
     resolved_plan = resolve_plan(plan)
     graph = build_graph(resolved_plan)
 
@@ -72,10 +85,11 @@ def format_analysis_response(result):
         "report": result.get("report")
     }
 
-async def event_generator(request: AnalysisRequest):
-    graph, initial_state, resolved_plan = build_analysis(request)
+def event_generator(request: AnalysisRequest):
+    try:
+        graph, initial_state, resolved_plan = build_analysis(request)
 
-    yield(
+        yield (
             "data: "
             + json.dumps({
                 "type": "plan",
@@ -84,39 +98,56 @@ async def event_generator(request: AnalysisRequest):
             + "\n\n"
         )
 
-    completed = 0
+        completed = 0
+        final_state = None
 
-    final_state = None
+        for event in graph.stream(initial_state, stream_mode="updates"):
+            for agent, update in event.items():
+                if agent not in resolved_plan:
+                    continue
 
-    for event in graph.stream(initial_state):
+                completed += 1
 
-        completed += 1
+                if isinstance(update, dict):
+                    if final_state is None:
+                        final_state = dict(initial_state)
+                    final_state.update(update)
 
-        agent = next(iter(event.keys()))
+                yield (
+                    "data: "
+                    + json.dumps({
+                        "type": "progress",
+                        "agent": agent,
+                        "completed": completed
+                    })
+                    + "\n\n"
+                )
 
-        final_state = event[agent]
+        if final_state is None:
+            raise RuntimeError("Analysis produced no results.")
+
+        formatted_result = format_analysis_response(final_state)
 
         yield (
-                "data: "
-                + json.dumps({
-                    "type": "progress",
-                    "agent": agent,
-                    "completed": completed
-                })
-                + "\n\n"
-            )
+            "data: "
+            + json.dumps({
+                "type": "complete",
+                "result": formatted_result
+            })
+            + "\n\n"
+        )
 
-    print("Streaming complete.")
-    
-    formatted_result = format_analysis_response(final_state)
-    yield (
-        "data: "
-        + json.dumps({
-            "type": "complete",
-            "result": formatted_result
-        })
-        + "\n\n"
-    )
+    except Exception:
+        logger.exception("ASCENT streaming analysis failed")
+
+        yield (
+            "data: "
+            + json.dumps({
+                "type": "error",
+                "message": "Analysis failed. Please try again."
+            })
+            + "\n\n"
+        )
 
 @router.get("/{ticker}", response_model=StockInfoResponse)
 def get_stock(ticker: str):

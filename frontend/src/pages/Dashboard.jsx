@@ -1,7 +1,7 @@
 import { useState } from "react";
-import { Search } from "lucide-react";
+import { toast } from "sonner";
+import { Search, Loader2 } from "lucide-react";
 import { saveReport } from "../services/api";
-
 import Timeline from "../components/ui/Timeline";
 import GlowBackground from "../components/ui/GlowBackground";
 import GlassCard from "../components/ui/GlassCard";
@@ -16,7 +16,6 @@ import ReportCard from "../components/cards/ReportCard";
 
 function Dashboard() {
     const [ticker, setTicker] = useState("");
-
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
     const [timelineProgress, setTimelineProgress] = useState(0);
@@ -63,6 +62,11 @@ function Dashboard() {
                     query,
                 }),
             });
+            if (!response.ok || !response.body) {
+                throw new Error(
+                    `Analysis request failed (HTTP ${response.status}).`
+                );
+            }
             const reader = response.body.getReader();
             const decoder = new TextDecoder();
             let buffer = "";
@@ -116,7 +120,11 @@ function Dashboard() {
                             report: event.result.report,
                         });
                         setReportId(savedReport.data.id);
-                        setLoading(false);
+                    }
+                    else if (event.type === "error") {
+                        throw new Error(
+                            event.message || "Analysis failed."
+                        );
                     }
                     console.log(event);
                 }
@@ -124,12 +132,18 @@ function Dashboard() {
 
         }
 
-        catch (error) {
+        catch (err) {
+            console.error("ASCENT analysis error:", err);
 
-            console.error(error);
-
+            toast.error("Analysis failed", {
+                description:
+                    err instanceof TypeError
+                        ? "Unable to connect to ASCENT."
+                        : err.message || "Something went wrong during analysis.",
+            });
+        }
+        finally {
             setLoading(false);
-
         }
     };
 
@@ -269,10 +283,36 @@ function Dashboard() {
 
                         <>
 
-                            <Timeline
-                                agents={executionPlan}
-                                completed={timelineProgress}
-                            />
+                            {loading && executionPlan.length === 0 && (
+                                <div
+                                    className="
+                                        mb-10 flex items-center gap-3
+                                        rounded-2xl border border-(--border)
+                                        bg-(--surface) p-6
+                                        ascent-results-reveal
+                                    "
+                                    role="status"
+                                >
+                                    <Loader2
+                                        size={22}
+                                        className="animate-spin text-(--accent)"
+                                    />
+
+                                    <span className="text-(--text-muted)">
+                                        Selecting research agents...
+                                    </span>
+                                </div>
+                            )}
+
+                            {executionPlan.length > 0 && (
+                                <div className="ascent-results-reveal">
+                                    <Timeline
+                                        agents={executionPlan}
+                                        completed={timelineProgress}
+                                        finished={analysisComplete}
+                                    />
+                                </div>
+                            )}
                             {analysisComplete && (
                                 <div className="ascent-results-reveal">
                                     {(market || technical) && (

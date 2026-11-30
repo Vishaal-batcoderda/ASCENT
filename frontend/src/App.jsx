@@ -4,7 +4,7 @@ import {
     Route,
     Routes,
 } from "react-router-dom";
-
+import { Toaster } from "sonner";
 import AppShell from "./components/layout/AppShell";
 import Dashboard from "./pages/Dashboard";
 import Reports from "./pages/Reports";
@@ -37,7 +37,12 @@ function App() {
 
     return (
         <BrowserRouter>
-
+            <Toaster
+                position="top-right"
+                richColors
+                closeButton
+                duration={5000}
+            />
             <Routes>
 
                 <Route element={<AppShell />}>

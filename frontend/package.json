@@ -19,6 +19,7 @@
     "react-markdown": "^10.1.0",
     "react-router-dom": "^7.18.2",
     "recharts": "^3.9.2",
+    "sonner": "^2.0.8",
     "tailwindcss": "^4.3.2"
   },
   "devDependencies": {
