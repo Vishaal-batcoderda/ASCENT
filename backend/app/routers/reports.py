@@ -1,8 +1,7 @@
 from io import BytesIO
 
-from fastapi import APIRouter, Depends, HTTPException, Path
+from fastapi import APIRouter, Depends, HTTPException
 from fastapi.responses import StreamingResponse
-from sqlalchemy.orm import Session
 import re
 from html import escape
 
@@ -51,7 +50,7 @@ router = APIRouter(
 )
 def create_report(
     data: ReportCreate,
-    db: Session = Depends(get_db)
+    db=Depends(get_db)
 ):
     return report_service.create_report(
         db,
@@ -64,7 +63,7 @@ def create_report(
     response_model=list[ReportSummary]
 )
 def get_reports(
-    db: Session = Depends(get_db)
+    db=Depends(get_db)
 ):
     return report_service.get_reports(db)
 
@@ -74,8 +73,8 @@ def get_reports(
     response_model=ReportResponse
 )
 def get_report(
-    report_id: int = Path(..., gt=0),
-    db: Session = Depends(get_db)
+    report_id: str,
+    db=Depends(get_db)
 ):
 
     report = report_service.get_report(
@@ -616,8 +615,8 @@ def build_report_pdf(report):
     "/{report_id}/pdf"
 )
 def export_report_pdf(
-    report_id: int = Path(..., gt=0),
-    db: Session = Depends(get_db)
+    report_id: str,
+    db=Depends(get_db)
 ):
 
     report = report_service.get_report(

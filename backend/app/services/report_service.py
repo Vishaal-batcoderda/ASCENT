@@ -1,151 +1,145 @@
-from datetime import timezone
-import json
+from datetime import datetime, timezone
 
+from bson import ObjectId
+from bson.errors import InvalidId
 from fastapi import HTTPException
-from sqlalchemy.exc import SQLAlchemyError
-from sqlalchemy.orm import Session
+from pymongo import DESCENDING
+from pymongo.errors import PyMongoError
 
-from app.models.report import Report
 from app.schemas.reports import ReportCreate, ReportResponse, ReportSummary
 
 
 class ReportService:
 
-    def _deserialize_json(self, raw: str | None, field_name: str):
-        if raw is None:
-            return None
-        try:
-            return json.loads(raw)
-        except json.JSONDecodeError as exc:
-            raise HTTPException(
-                status_code=500,
-                detail=f"Stored report data is corrupted in field '{field_name}'.",
-            ) from exc
-
-    def _serialize_json(self, value) -> str | None:
-        if value is None:
-            return None
-        return json.dumps(value)
-
-    def _normalize_created_at(self, created_at):
+    def _normalize_created_at(self, created_at: datetime) -> datetime:
         if created_at.tzinfo is None:
             return created_at.replace(tzinfo=timezone.utc)
         return created_at.astimezone(timezone.utc)
 
-    def _to_report_response(self, report: Report) -> ReportResponse:
+    def _to_report_response(
+        self,
+        doc: dict,
+        report_id: str | None = None,
+    ) -> ReportResponse:
+        resolved_id = report_id if report_id is not None else str(doc["_id"])
         return ReportResponse(
-            id=report.id,
-            ticker=report.ticker,
-            company=report.company,
-            query=report.query,
-            created_at=self._normalize_created_at(report.created_at),
-            risk_level=report.risk_level,
-            quality=report.quality,
-            market=self._deserialize_json(report.market, "market"),
-            technical=self._deserialize_json(report.technical, "technical"),
-            history=self._deserialize_json(report.history, "history"),
-            news=report.news,
-            analysis=report.analysis,
-            risk=self._deserialize_json(report.risk, "risk"),
-            reflection=self._deserialize_json(report.reflection, "reflection"),
-            report=report.report,
+            id=resolved_id,
+            ticker=doc["ticker"],
+            company=doc.get("company"),
+            query=doc["query"],
+            created_at=self._normalize_created_at(doc["created_at"]),
+            risk_level=doc.get("risk_level"),
+            quality=doc.get("quality"),
+            market=doc.get("market"),
+            technical=doc.get("technical"),
+            history=doc.get("history"),
+            news=doc.get("news"),
+            analysis=doc.get("analysis"),
+            risk=doc.get("risk"),
+            reflection=doc.get("reflection"),
+            report=doc.get("report"),
         )
 
-    def _to_report_summary(self, report: Report) -> ReportSummary:
+    def _to_report_summary(self, doc: dict) -> ReportSummary:
         return ReportSummary(
-            id=report.id,
-            ticker=report.ticker,
-            company=report.company,
-            query=report.query,
-            created_at=self._normalize_created_at(report.created_at),
-            risk_level=report.risk_level,
-            quality=report.quality,
+            id=str(doc["_id"]),
+            ticker=doc["ticker"],
+            company=doc.get("company"),
+            query=doc["query"],
+            created_at=self._normalize_created_at(doc["created_at"]),
+            risk_level=doc.get("risk_level"),
+            quality=doc.get("quality"),
         )
 
     def create_report(
         self,
-        db: Session,
-        data: ReportCreate
+        collection,
+        data: ReportCreate,
     ) -> ReportResponse:
+        created_at = datetime.now(timezone.utc)
 
-        report = Report(
-            ticker=data.ticker,
-            company=data.company,
-            query=data.query,
-
-            risk_level=(
+        document = {
+            "ticker": data.ticker,
+            "company": data.company,
+            "query": data.query,
+            "created_at": created_at,
+            "risk_level": (
                 data.risk.get("level")
                 if isinstance(data.risk, dict)
                 else None
             ),
-
-            quality=(
+            "quality": (
                 data.reflection.get("overall_quality")
                 if isinstance(data.reflection, dict)
                 else None
             ),
-
-            market=self._serialize_json(data.market),
-            technical=self._serialize_json(data.technical),
-            history=self._serialize_json(data.history),
-
-            news=data.news,
-            analysis=data.analysis,
-
-            risk=self._serialize_json(data.risk),
-            reflection=self._serialize_json(data.reflection),
-
-            report=data.report,
-        )
+            "market": data.market,
+            "technical": data.technical,
+            "history": data.history,
+            "news": data.news,
+            "analysis": data.analysis,
+            "risk": data.risk,
+            "reflection": data.reflection,
+            "report": data.report,
+        }
 
         try:
-            db.add(report)
-            db.commit()
-            db.refresh(report)
-        except SQLAlchemyError as exc:
-            db.rollback()
+            result = collection.insert_one(dict(document))
+        except PyMongoError:
             raise HTTPException(
                 status_code=500,
                 detail="Failed to save report to database.",
-            ) from exc
+            ) from None
 
-        return self._to_report_response(report)
+        return self._to_report_response(
+            document,
+            report_id=str(result.inserted_id),
+        )
 
     def get_report(
         self,
-        db: Session,
-        report_id: int
+        collection,
+        report_id: str,
     ) -> ReportResponse | None:
-
-        if report_id <= 0:
+        if not isinstance(report_id, str) or not ObjectId.is_valid(report_id):
             return None
 
-        report = (
-            db.query(Report)
-            .filter(Report.id == report_id)
-            .first()
-        )
+        try:
+            doc = collection.find_one({"_id": ObjectId(report_id)})
+        except (PyMongoError, InvalidId):
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to retrieve report from database.",
+            ) from None
 
-        if report:
-            return self._to_report_response(report)
+        if not doc:
+            return None
 
-        return None
+        return self._to_report_response(doc)
 
-    def get_reports(
-        self,
-        db: Session
-    ) -> list[ReportSummary]:
+    def get_reports(self, collection) -> list[ReportSummary]:
+        projection = {
+            "_id": 1,
+            "ticker": 1,
+            "company": 1,
+            "query": 1,
+            "created_at": 1,
+            "risk_level": 1,
+            "quality": 1,
+        }
 
-        reports = (
-            db.query(Report)
-            .order_by(Report.created_at.desc(), Report.id.desc())
-            .all()
-        )
+        try:
+            cursor = collection.find({}, projection).sort(
+                [("created_at", DESCENDING), ("_id", DESCENDING)]
+            )
+            docs = list(cursor)
+        except PyMongoError:
+            raise HTTPException(
+                status_code=500,
+                detail="Failed to retrieve reports from database.",
+            ) from None
 
-        return [
-            self._to_report_summary(report)
-            for report in reports
-        ]
+        return [self._to_report_summary(doc) for doc in docs]
 
 
 report_service = ReportService()

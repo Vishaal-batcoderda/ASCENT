@@ -11,12 +11,51 @@ from app.schemas.responses import AnalysisResponse
 from app.agents.planner_agent import planner_agent
 from app.graph.graph_builder import build_graph, resolve_plan
 
+from datetime import date, datetime
 from fastapi.responses import StreamingResponse
 import json
-
 import logging
+import math
+
+import numpy as np
+import pandas as pd
 
 logger = logging.getLogger(__name__)
+
+
+def _sanitize_json_value(value):
+    """Recursively convert pandas/NumPy values and non-finite floats to valid JSON primitives."""
+    if value is None or value is pd.NaT or value is pd.NA:
+        return None
+    if isinstance(value, (bool, str)):
+        return value
+    if isinstance(value, np.bool_):
+        return bool(value)
+    if isinstance(value, (int, np.integer)):
+        return int(value)
+    if isinstance(value, (float, np.floating)):
+        numeric = float(value)
+        return numeric if math.isfinite(numeric) else None
+    if isinstance(value, np.datetime64):
+        return None if pd.isna(value) else pd.Timestamp(value).isoformat()
+    if isinstance(value, (pd.Timestamp, datetime, date)):
+        return value.isoformat()
+    if isinstance(value, dict):
+        return {str(k): _sanitize_json_value(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_sanitize_json_value(item) for item in value]
+    try:
+        if np.ndim(value) == 0 and pd.isna(value):
+            return None
+    except (TypeError, ValueError):
+        pass
+    return value
+
+
+def _serialize_sse(payload: dict) -> str:
+    """Serialize an SSE payload to valid JSON, rejecting any remaining non-finite values."""
+    sanitized = _sanitize_json_value(payload)
+    return f"data: {json.dumps(sanitized, allow_nan=False)}\n\n"
 
 router = APIRouter(
     prefix="/stock",
@@ -89,14 +128,10 @@ def event_generator(request: AnalysisRequest):
     try:
         graph, initial_state, resolved_plan = build_analysis(request)
 
-        yield (
-            "data: "
-            + json.dumps({
-                "type": "plan",
-                "agents": resolved_plan
-            })
-            + "\n\n"
-        )
+        yield _serialize_sse({
+            "type": "plan",
+            "agents": resolved_plan
+        })
 
         completed = 0
         final_state = None
@@ -113,41 +148,29 @@ def event_generator(request: AnalysisRequest):
                         final_state = dict(initial_state)
                     final_state.update(update)
 
-                yield (
-                    "data: "
-                    + json.dumps({
-                        "type": "progress",
-                        "agent": agent,
-                        "completed": completed
-                    })
-                    + "\n\n"
-                )
+                yield _serialize_sse({
+                    "type": "progress",
+                    "agent": agent,
+                    "completed": completed
+                })
 
         if final_state is None:
             raise RuntimeError("Analysis produced no results.")
 
         formatted_result = format_analysis_response(final_state)
 
-        yield (
-            "data: "
-            + json.dumps({
-                "type": "complete",
-                "result": formatted_result
-            })
-            + "\n\n"
-        )
+        yield _serialize_sse({
+            "type": "complete",
+            "result": formatted_result
+        })
 
     except Exception:
         logger.exception("ASCENT streaming analysis failed")
 
-        yield (
-            "data: "
-            + json.dumps({
-                "type": "error",
-                "message": "Analysis failed. Please try again."
-            })
-            + "\n\n"
-        )
+        yield _serialize_sse({
+            "type": "error",
+            "message": "Analysis failed. Please try again."
+        })
 
 @router.get("/{ticker}", response_model=StockInfoResponse)
 def get_stock(ticker: str):
@@ -158,7 +181,8 @@ def get_stock_history(ticker: str,period: str = Query(default="6mo")):
 
     history = market_service.get_historical_data(ticker, period)
 
-    return history.reset_index().to_dict(orient="records")
+    records = history.reset_index().to_dict(orient="records")
+    return _sanitize_json_value(records)
 
 @router.get("/{ticker}/sma", response_model=list[IndicatorPoint])
 def get_sma(ticker: str,window: int = Query(default=20),period: str = Query(default="6mo")):

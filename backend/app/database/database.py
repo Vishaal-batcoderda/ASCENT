@@ -1,30 +1,41 @@
-from sqlalchemy import create_engine
-from sqlalchemy.orm import declarative_base, sessionmaker
+import os
 
-DATABASE_URL = "sqlite:///./ascent.db"
+from fastapi import HTTPException, Request
+from pymongo import MongoClient
 
-engine = create_engine(
-    DATABASE_URL,
-    connect_args={
-        "check_same_thread": False
-    }
-)
-
-SessionLocal = sessionmaker(
-    autocommit=False,
-    autoflush=False,
-    bind=engine
-)
-
-Base = declarative_base()
+REPORTS_COLLECTION = "reports"
+DEFAULT_DB_NAME = "ascent"
+SERVER_SELECTION_TIMEOUT_MS = 5000
 
 
-def get_db():
+def get_mongo_uri() -> str:
+    uri = os.getenv("MONGODB_URI", "").strip()
+    if not uri:
+        raise RuntimeError("MONGODB_URI environment variable is not set.")
+    return uri
 
-    db = SessionLocal()
 
-    try:
-        yield db
+def get_mongo_db_name() -> str:
+    db_name = os.getenv("MONGODB_DB_NAME", "").strip()
+    return db_name or DEFAULT_DB_NAME
 
-    finally:
-        db.close()
+
+def create_mongo_client() -> MongoClient:
+    uri = get_mongo_uri()
+    return MongoClient(
+        uri,
+        tz_aware=True,
+        serverSelectionTimeoutMS=SERVER_SELECTION_TIMEOUT_MS,
+        connectTimeoutMS=SERVER_SELECTION_TIMEOUT_MS,
+        maxPoolSize=10,
+    )
+
+
+def get_db(request: Request):
+    db = getattr(request.app.state, "mongo_db", None)
+    if db is None:
+        raise HTTPException(
+            status_code=503,
+            detail="Database connection is not initialized.",
+        )
+    return db[REPORTS_COLLECTION]

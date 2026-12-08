@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from pydantic import BaseModel, ConfigDict, field_validator
+from pydantic import BaseModel, field_validator
 
 
 def _ensure_utc_datetime(value: datetime) -> datetime:
@@ -43,13 +43,11 @@ class ReportCreate(BaseModel):
 
 class ReportResponse(ReportCreate):
 
-    id: int
+    id: str
     created_at: datetime
 
     risk_level: str | None = None
     quality: str | None = None
-
-    model_config = ConfigDict(from_attributes=True)
 
     @field_validator("created_at", mode="after")
     @classmethod
@@ -59,7 +57,7 @@ class ReportResponse(ReportCreate):
 
 class ReportSummary(BaseModel):
 
-    id: int
+    id: str
     ticker: str
     company: str | None = None
     query: str
@@ -67,8 +65,6 @@ class ReportSummary(BaseModel):
 
     risk_level: str | None = None
     quality: str | None = None
-
-    model_config = ConfigDict(from_attributes=True)
 
     @field_validator("created_at", mode="after")
     @classmethod
