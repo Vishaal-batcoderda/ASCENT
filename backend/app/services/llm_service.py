@@ -17,7 +17,14 @@ class LLMService:
             base_url="https://api.groq.com/openai/v1"
         )
 
-    def chat(self,prompt: str,system_prompt: str | None = None,json_mode: bool = False,max_tokens: int = 1000) -> str:
+    def chat(
+        self,
+        prompt: str,
+        system_prompt: str | None = None,
+        json_mode: bool = False,
+        max_tokens: int = 1000,
+        json_schema: dict | None = None,
+    ) -> str:
 
         messages = []
 
@@ -42,7 +49,12 @@ class LLMService:
             "max_tokens": max_tokens
         }
 
-        if json_mode:
+        if json_schema is not None:
+            response_kwargs["response_format"] = {
+                "type": "json_schema",
+                "json_schema": json_schema,
+            }
+        elif json_mode:
             response_kwargs["response_format"] = {"type": "json_object"}
 
         response = self.client.chat.completions.create(**response_kwargs)

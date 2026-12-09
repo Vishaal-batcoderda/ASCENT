@@ -1,5 +1,7 @@
 import yfinance as yf
+import logging
 
+logger = logging.getLogger(__name__)
 
 class NewsService:
 
@@ -10,13 +12,10 @@ class NewsService:
 
         try:
             stock = yf.Ticker(ticker)
-            news = stock.news or []
+            news = stock.get_news(count=limit, tab="news") or []
 
-        except Exception as exc:
-            print(
-                f"News retrieval unavailable for {ticker}: "
-                f"{type(exc).__name__}"
-            )
+        except Exception:
+            logger.exception("News retrieval unavailable for %s", ticker)
             return []
 
         articles = []
