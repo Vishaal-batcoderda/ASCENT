@@ -1,6 +1,8 @@
-import { useState } from "react";
+import { useState, useRef } from "react";
+import { useEffect } from "react";
 import { toast } from "sonner";
-import { Search, Loader2 } from "lucide-react";
+import { Search, Loader2, PlusCircle, ArrowRight } from "lucide-react";
+
 import { saveReport } from "../services/api";
 import Timeline from "../components/ui/Timeline";
 import GlowBackground from "../components/ui/GlowBackground";
@@ -16,6 +18,8 @@ import ReportCard from "../components/cards/ReportCard";
 
 function Dashboard() {
     const [ticker, setTicker] = useState("");
+    const resultsRef = useRef(null);
+    const firstResultRef = useRef(null);
     const [query, setQuery] = useState("");
     const [loading, setLoading] = useState(false);
     const [timelineProgress, setTimelineProgress] = useState(0);
@@ -32,6 +36,51 @@ function Dashboard() {
     const [report, setReport] = useState("");
     const [reportId, setReportId] = useState(null);
 
+    useEffect(() => {
+        if (executionPlan.length > 0) {
+            requestAnimationFrame(() => {
+                resultsRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                });
+            });
+        }
+    }, [executionPlan]);
+
+    useEffect(() => {
+        if (analysisComplete) {
+            requestAnimationFrame(() => {
+                firstResultRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                });
+            });
+        }
+    }, [analysisComplete]);
+
+    const resetResearch = () => {
+        setTicker("");
+        setQuery("");
+        setLoading(false);
+        setTimelineProgress(0);
+        setExecutionPlan([]);
+        setAnalysisComplete(false);
+        setReportId(null);
+        setMarket(null);
+        setTechnical(null);
+        setHistory([]);
+        setNews("");
+        setAnalysis("");
+        setRisk(null);
+        setReflection(null);
+        setReport("");
+
+        window.scrollTo({
+            top: 0,
+            behavior: "smooth",
+        });
+    };
+
     const analyzeStock = async () => {
 
         if (!ticker || !query) return;
@@ -39,6 +88,14 @@ function Dashboard() {
         try {
 
             setLoading(true);
+
+            requestAnimationFrame(() => {
+                resultsRef.current?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                });
+            });
+
             setTimelineProgress(0);
             setExecutionPlan([]);
             setAnalysisComplete(false);
@@ -174,7 +231,7 @@ function Dashboard() {
                         duration-500
                         ${!analysisComplete
                             ? "max-w-5xl"
-                            : "py-8"
+                            : "max-w-5xl py-8"
                         }
                     `}
                 >
@@ -212,10 +269,9 @@ function Dashboard() {
                     {/* Search */}
                     <GlassCard
                         className={`
-                            ${!analysisComplete
-                                ? "max-w-3xl mx-auto"
-                                : "mb-10"
-                            }
+                            max-w-3xl
+                            mx-auto
+                            ${analysisComplete ? "mb-10" : ""}
                         `}
                     >
 
@@ -237,6 +293,7 @@ function Dashboard() {
                             <input
                                 type="text"
                                 value={ticker}
+                                disabled={loading}
                                 onChange={(e) => setTicker(e.target.value.toUpperCase())}
                                 placeholder="Ticker (AAPL)"
                                 className="w-full ascent-input"
@@ -245,6 +302,7 @@ function Dashboard() {
                             <input
                                 type="text"
                                 value={query}
+                                disabled={loading}
                                 onChange={(e) => setQuery(e.target.value)}
                                 placeholder="Describe what you'd like ASCENT to investigate..."
                                 className="w-full ascent-input"
@@ -254,13 +312,18 @@ function Dashboard() {
                                 onClick={analyzeStock}
                                 disabled={loading}
                                 className="
-                                    ascent-button
-                                    flex
-                                    items-center
-                                    justify-center
-                                    gap-2
-                                    ml-auto
-                                    px-2
+                                    flex items-center justify-center gap-2
+                                    rounded-xl
+                                    ml-auto px-4 py-3
+                                    bg-[#DEBD7D]
+                                    hover:bg-[#E8C98E]
+                                    text-[#ffffff]
+                                    border border-[#F2D7A1]/40
+                                    shadow-[0_8px_32px_rgba(222,189,125,0.40)]
+                                    hover:shadow-[0_10px_36px_rgba(222,189,125,0.55)]
+                                    hover:-translate-y-0.5
+                                    transition-all duration-300
+                                    disabled:opacity-60 disabled:cursor-not-allowed
                                 "
                             >
                                 {loading ? (
@@ -281,7 +344,10 @@ function Dashboard() {
                     </GlassCard>
                     {(loading || analysisComplete) && (
 
-                        <>
+                        <div
+                            ref={resultsRef}
+                            className="mt-10 space-y-8 scroll-mt-8"
+                        >
 
                             {loading && executionPlan.length === 0 && (
                                 <div
@@ -314,9 +380,12 @@ function Dashboard() {
                                 </div>
                             )}
                             {analysisComplete && (
-                                <div className="ascent-results-reveal">
+                                <div
+                                    ref={firstResultRef}
+                                    className="ascent-results-reveal scroll-mt-8"
+                                >
                                     {(market || technical) && (
-                                        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mb-6">
+                                        <div className={`grid gap-6 mb-6 ${market && technical ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
                                             {market && <MarketCard market={market} />}
                                             {technical && <TechnicalCard technical={technical} />}
                                         </div>
@@ -337,11 +406,35 @@ function Dashboard() {
                                             <ReportCard report={report} reportId={reportId} />
                                         )}
                                     </div>
+                                    <div className="mt-12 flex justify-center ascent-results-reveal">
+                                        <button
+                                            onClick={resetResearch}
+                                            className="
+                                                group
+                                                flex items-center gap-2
+                                                rounded-xl
+                                                px-6 py-3
+                                                font-medium
+                                                bg-[#DEBD7D]
+                                                hover:bg-[#E8C98E]
+                                                text-[#ffffff]
+                                                border border-[#F2D7A1]/40
+                                                shadow-[0_8px_32px_rgba(222,189,125,0.40)]
+                                                hover:shadow-[0_10px_36px_rgba(222,189,125,0.55)]
+                                                hover:-translate-y-0.5
+                                                transition-all duration-300
+                                            "
+                                        >
+                                            <PlusCircle size={18} />
+                                            Research Another Stock
+                                            <ArrowRight size={16} />
+                                        </button>
+                                    </div>
 
                                 </div>
                             )}
 
-                        </>
+                        </div>
 
                     )}
 
