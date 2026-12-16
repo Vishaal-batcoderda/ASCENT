@@ -128,6 +128,19 @@ class MarketService:
             )
 
         ohlcv = history[REQUIRED_OHLCV_COLUMNS].copy()
+
+        # Remove provider rows containing no usable price data.
+        ohlcv = ohlcv.dropna(
+            subset=["Open", "High", "Low", "Close"],
+            how="all",
+        )
+
+        if ohlcv.empty:
+            raise HTTPException(
+                status_code=502,
+                detail=f"No usable historical price data received for '{normalized_ticker}'.",
+            )
+
         close_series = ohlcv["Close"]
 
         if close_series.dtype == bool or close_series.map(lambda v: isinstance(v, bool)).any():

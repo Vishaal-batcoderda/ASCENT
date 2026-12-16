@@ -14,6 +14,41 @@ class ReportAgent:
         reflection: dict,
     ):
 
+        reflection_unavailable = (
+            not isinstance(reflection, dict)
+            or reflection.get("overall_quality") == "Unknown"
+        )
+
+        if reflection_unavailable:
+            reflection_block = """Reflection Status: Unavailable (automated quality review did not complete)
+
+                Overall Quality: Unknown
+                Confidence: 0
+                Summary: Reflection could not be generated reliably.
+                Verdict: Assessment unavailable. Do NOT present this as a validated quality review."""
+        else:
+            strengths = "\n".join(f"- {item}" for item in reflection.get("strengths") or []) or "- None provided."
+            weaknesses = "\n".join(f"- {item}" for item in reflection.get("weaknesses") or []) or "- None provided."
+            missing_info = "\n".join(f"- {item}" for item in reflection.get("missing_information") or []) or "- None provided."
+            reflection_block = f"""Overall Quality: {reflection["overall_quality"]}
+
+                Confidence: {reflection["confidence"]}
+
+                Summary:
+                {reflection["summary"]}
+
+                Strengths:
+                {strengths}
+
+                Weaknesses:
+                {weaknesses}
+
+                Missing Information:
+                {missing_info}
+
+                Verdict:
+                {reflection["verdict"]}"""
+
         prompt = f"""
                 You are given the outputs produced by previous specialized AI agents.
 
@@ -58,24 +93,7 @@ class ReportAgent:
 
                 Reflection
 
-                Overall Quality: {reflection["overall_quality"]}
-
-                Confidence: {reflection["confidence"]}
-
-                Summary:
-                {reflection["summary"]}
-
-                Strengths:
-                {chr(10).join(f"- {item}" for item in reflection["strengths"])}
-
-                Weaknesses:
-                {chr(10).join(f"- {item}" for item in reflection["weaknesses"])}
-
-                Missing Information:
-                {chr(10).join(f"- {item}" for item in reflection["missing_information"])}
-
-                Verdict:
-                {reflection["verdict"]}
+                {reflection_block}
 
                 Generate a clear, professional investment report using ONLY the information above.
 

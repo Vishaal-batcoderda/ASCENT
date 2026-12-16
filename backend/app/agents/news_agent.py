@@ -50,7 +50,9 @@ Instructions:
 
         return llm_service.chat(
             prompt,
-            NEWS_SYSTEM_PROMPT
+            NEWS_SYSTEM_PROMPT,
+            max_tokens=1800,
+            reasoning_effort="low",
         )
 
 
