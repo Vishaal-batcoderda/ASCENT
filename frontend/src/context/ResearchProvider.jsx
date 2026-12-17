@@ -20,6 +20,62 @@ const SAVE_STATUSES = new Set([
     "deleted",
 ]);
 
+function researchError(code, retryAfter) {
+    const messages = {
+        research_rate_limited: {
+            title: "Please wait before researching again",
+            message: `Research is limited to a few submissions per minute. Try again${retryAfter ? ` in ${retryAfter} seconds` : " shortly"}.`,
+        },
+        research_capacity_busy: {
+            title: "Research is busy",
+            message: "Another analysis is running. Please try again shortly.",
+        },
+        provider_rate_limited: {
+            title: "AI provider is temporarily at capacity",
+            message: "The provider's current quota is temporarily exhausted. Please try again later.",
+        },
+    };
+    const knownError = messages[code];
+    if (knownError) {
+        return Object.assign(new Error(knownError.message), {
+            title: knownError.title,
+            code,
+        });
+    }
+
+    return Object.assign(new Error("Analysis failed. Please try again."), {
+        title: "Analysis failed",
+        code: code || "analysis_failed",
+    });
+}
+
+async function getRequestError(response) {
+    let payload = null;
+    try {
+        payload = await response.json();
+    } catch {
+        // Use the status-based fallback when the response is not JSON.
+    }
+
+    const detail = payload?.detail;
+    const code = typeof detail === "object" ? detail.code : null;
+    const retryAfter = response.headers.get("Retry-After");
+
+    if (code) {
+        return researchError(code, retryAfter);
+    }
+    if (response.status === 429) {
+        return researchError("research_rate_limited", retryAfter);
+    }
+    if (response.status === 503) {
+        return researchError("research_capacity_busy");
+    }
+    return Object.assign(
+        new Error(typeof detail === "string" ? detail : `Analysis request failed (HTTP ${response.status}).`),
+        { title: "Analysis failed", code: "analysis_failed" }
+    );
+}
+
 function createEmptyResearch() {
     return {
         ticker: "",
@@ -313,7 +369,7 @@ export default function ResearchProvider({ children }) {
             });
 
             if (!response.ok || !response.body) {
-                throw new Error(`Analysis request failed (HTTP ${response.status}).`);
+                throw await getRequestError(response);
             }
 
             const reader = response.body.getReader();
@@ -394,7 +450,7 @@ export default function ResearchProvider({ children }) {
                             };
                         }
                     } else if (event.type === "error") {
-                        throw new Error(event.message || "Analysis failed.");
+                        throw researchError(event.code, event.retry_after);
                     }
                 }
             }
@@ -413,7 +469,7 @@ export default function ResearchProvider({ children }) {
                 ...currentResearch,
                 error: error.message || "Something went wrong during analysis.",
             }));
-            toast.error("Analysis failed", {
+            toast.error(error.title || "Analysis failed", {
                 description: error instanceof TypeError
                     ? "Unable to connect to ASCENT."
                     : error.message || "Something went wrong during analysis.",

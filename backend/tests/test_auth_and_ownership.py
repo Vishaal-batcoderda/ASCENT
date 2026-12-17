@@ -7,8 +7,10 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
+import httpx
 from bson import ObjectId
 from fastapi.testclient import TestClient
+from openai import RateLimitError
 from pymongo import ReturnDocument
 from pymongo.errors import DuplicateKeyError
 
@@ -63,6 +65,8 @@ from app.database.database import (  # noqa: E402
 )
 from app.main import app  # noqa: E402
 from app.services.auth_service import auth_service, hash_session_token  # noqa: E402
+from app.services.research_limiter import ResearchSubmissionLimiter  # noqa: E402
+from app.schemas.requests import AnalysisRequest  # noqa: E402
 
 
 class InMemoryCursor:
@@ -462,6 +466,122 @@ class TestAuthAndReportOwnership(unittest.TestCase):
         self.assertEqual(sync_res.status_code, 200)
         self.assertTrue(sync_res.json()["research_id"])
         self.assertEqual(len(self.reports.docs), 0)
+
+    def test_research_rate_limit_ignores_forwarded_headers(self):
+        limiter = ResearchSubmissionLimiter(submissions_per_minute=1)
+        fake_graph = MagicMock()
+        fake_graph.invoke.return_value = {"report": "Offline report"}
+
+        with patch("app.api.stock.research_limiter", limiter), patch(
+            "app.api.stock.planner_agent.create_plan",
+            return_value={"agents": ["report"]},
+        ), patch("app.api.stock.build_graph", return_value=fake_graph):
+            first = self.client.post(
+                "/stock/analyze",
+                json={"ticker": "AAPL", "query": "Offline research"},
+                headers={"X-Forwarded-For": "203.0.113.10"},
+            )
+            second = self.client.post(
+                "/stock/analyze",
+                json={"ticker": "AAPL", "query": "Offline research"},
+            )
+
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(second.status_code, 429)
+        self.assertEqual(second.headers.get("retry-after"), "60")
+        self.assertEqual(second.json()["detail"]["code"], "research_rate_limited")
+
+    def test_authenticated_research_limit_uses_internal_user_identity(self):
+        limiter = ResearchSubmissionLimiter(submissions_per_minute=1)
+        _, _, first_user_client = self._login_user(
+            sub="rate-user-1",
+            email="rate-user-1@example.com",
+        )
+        _, _, second_user_client = self._login_user(
+            sub="rate-user-2",
+            email="rate-user-2@example.com",
+        )
+        fake_graph = MagicMock()
+        fake_graph.invoke.return_value = {"report": "Offline report"}
+
+        with patch("app.api.stock.research_limiter", limiter), patch(
+            "app.api.stock.planner_agent.create_plan",
+            return_value={"agents": ["report"]},
+        ), patch("app.api.stock.build_graph", return_value=fake_graph):
+            first = first_user_client.post(
+                "/stock/analyze",
+                json={"ticker": "AAPL", "query": "Offline research"},
+            )
+            second = second_user_client.post(
+                "/stock/analyze",
+                json={"ticker": "AAPL", "query": "Offline research"},
+            )
+
+        self.assertEqual(first.status_code, 200, first.text)
+        self.assertEqual(second.status_code, 200, second.text)
+
+    def test_provider_rate_limit_is_returned_as_friendly_http_and_sse_errors(self):
+        rate_error = RateLimitError(
+            "provider quota",
+            response=httpx.Response(
+                status_code=429,
+                headers={"retry-after": "30"},
+                json={"error": {"message": "provider quota"}},
+                request=httpx.Request(
+                    "POST",
+                    "https://api.groq.com/openai/v1/chat/completions",
+                ),
+            ),
+            body=None,
+        )
+        limiter = ResearchSubmissionLimiter(submissions_per_minute=5)
+
+        with patch("app.api.stock.research_limiter", limiter), patch(
+            "app.api.stock.build_analysis", side_effect=rate_error
+        ):
+            sync_response = self.client.post(
+                "/stock/analyze",
+                json={"ticker": "AAPL", "query": "Offline research"},
+            )
+            stream_response = self.client.post(
+                "/stock/analyze/stream",
+                json={"ticker": "AAPL", "query": "Offline research"},
+            )
+
+        self.assertEqual(sync_response.status_code, 503)
+        self.assertEqual(sync_response.headers.get("retry-after"), "30")
+        self.assertEqual(
+            sync_response.json()["detail"]["code"],
+            "provider_rate_limited",
+        )
+        self.assertEqual(stream_response.status_code, 200)
+        self.assertIn('"code": "provider_rate_limited"', stream_response.text)
+
+        released = limiter.acquire("ip:testclient")
+        released.release()
+
+    def test_stream_disconnect_releases_its_slot(self):
+        from app.api.stock import event_generator
+
+        limiter = ResearchSubmissionLimiter()
+        slot = limiter.acquire("ip:stream-client")
+        fake_graph = MagicMock()
+        fake_graph.stream.return_value = iter([{"report": {"report": "Offline report"}}])
+
+        with patch(
+            "app.api.stock.planner_agent.create_plan",
+            return_value={"agents": ["report"]},
+        ), patch("app.api.stock.build_graph", return_value=fake_graph):
+            events = event_generator(
+                AnalysisRequest(ticker="AAPL", query="Offline research"),
+                slot,
+            )
+            next(events)
+            next(events)
+            events.close()
+
+        replacement = limiter.acquire("ip:another-client")
+        replacement.release()
 
 
 if __name__ == "__main__":

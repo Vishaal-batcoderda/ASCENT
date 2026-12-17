@@ -1,6 +1,6 @@
 from app.services.market_service import market_service
 from app.services.technical_service import technical_service
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from app.schemas.responses import (
     StockInfoResponse,
     IndicatorPoint,
@@ -20,6 +20,17 @@ import uuid
 
 import numpy as np
 import pandas as pd
+from openai import RateLimitError
+from starlette.background import BackgroundTask
+
+from app.routers.auth import get_optional_user
+from app.schemas.auth import UserResponse
+from app.services.research_limiter import (
+    ResearchCapacityBusy,
+    ResearchRateLimitExceeded,
+    ResearchSlot,
+    research_limiter,
+)
 
 logger = logging.getLogger(__name__)
 
@@ -62,6 +73,51 @@ router = APIRouter(
     prefix="/stock",
     tags=["Stock"]
 )
+
+
+def _research_identity(request: Request, current_user: UserResponse | None) -> str:
+    if current_user is not None:
+        return f"user:{current_user.id}"
+
+    client_ip = request.client.host if request.client else "unknown"
+    return f"ip:{client_ip}"
+
+
+def _acquire_research_slot(
+    request: Request,
+    current_user: UserResponse | None,
+) -> ResearchSlot:
+    try:
+        return research_limiter.acquire(_research_identity(request, current_user))
+    except ResearchRateLimitExceeded as exc:
+        raise HTTPException(
+            status_code=429,
+            detail={
+                "code": "research_rate_limited",
+                "message": "Research submissions are limited. Please wait before trying again.",
+            },
+            headers={"Retry-After": str(exc.retry_after)},
+        ) from exc
+    except ResearchCapacityBusy as exc:
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "research_capacity_busy",
+                "message": "Another research analysis is running. Please try again shortly.",
+            },
+        ) from exc
+
+
+def _provider_retry_after(error: RateLimitError) -> str | None:
+    retry_after = error.response.headers.get("retry-after")
+    if retry_after and retry_after.strip().isdigit():
+        return retry_after.strip()
+    return None
+
+
+def _provider_rate_limit_message() -> str:
+    return "The AI provider is temporarily at capacity. Please try again later."
+
 
 def build_analysis(request: AnalysisRequest):
 
@@ -127,7 +183,10 @@ def format_analysis_response(result, research_id: str | None = None):
         "report": result.get("report")
     }
 
-def event_generator(request: AnalysisRequest):
+def event_generator(
+    request: AnalysisRequest,
+    slot: ResearchSlot | None = None,
+):
     try:
         graph, initial_state, resolved_plan, research_id = build_analysis(request)
 
@@ -167,13 +226,28 @@ def event_generator(request: AnalysisRequest):
             "result": formatted_result
         })
 
+    except RateLimitError as exc:
+        logger.warning("ASCENT streaming analysis hit the provider rate limit")
+        payload = {
+            "type": "error",
+            "code": "provider_rate_limited",
+            "message": _provider_rate_limit_message(),
+        }
+        retry_after = _provider_retry_after(exc)
+        if retry_after:
+            payload["retry_after"] = retry_after
+        yield _serialize_sse(payload)
     except Exception:
         logger.exception("ASCENT streaming analysis failed")
 
         yield _serialize_sse({
             "type": "error",
+            "code": "analysis_failed",
             "message": "Analysis failed. Please try again."
         })
+    finally:
+        if slot is not None:
+            slot.release()
 
 @router.get("/{ticker}", response_model=StockInfoResponse)
 def get_stock(ticker: str):
@@ -252,17 +326,42 @@ def get_bollinger(ticker: str,window: int = Query(default=20),period: str = Quer
     "/analyze",
     response_model=AnalysisResponse
 )
-def analyze_stock(request: AnalysisRequest):
-
-    graph, initial_state, _, research_id = build_analysis(request)
-
-    result = graph.invoke(initial_state)
-    
-    return format_analysis_response(result, research_id=research_id)
+def analyze_stock(
+    analysis_request: AnalysisRequest,
+    request: Request,
+    current_user: UserResponse | None = Depends(get_optional_user),
+):
+    slot = _acquire_research_slot(request, current_user)
+    try:
+        graph, initial_state, _, research_id = build_analysis(analysis_request)
+        result = graph.invoke(initial_state)
+        return format_analysis_response(result, research_id=research_id)
+    except RateLimitError as exc:
+        logger.warning("ASCENT analysis hit the provider rate limit")
+        headers = {}
+        retry_after = _provider_retry_after(exc)
+        if retry_after:
+            headers["Retry-After"] = retry_after
+        raise HTTPException(
+            status_code=503,
+            detail={
+                "code": "provider_rate_limited",
+                "message": _provider_rate_limit_message(),
+            },
+            headers=headers,
+        ) from exc
+    finally:
+        slot.release()
 
 @router.post("/analyze/stream")
-async def analyze_stock_stream(request: AnalysisRequest):
+async def analyze_stock_stream(
+    analysis_request: AnalysisRequest,
+    request: Request,
+    current_user: UserResponse | None = Depends(get_optional_user),
+):
+    slot = _acquire_research_slot(request, current_user)
     return StreamingResponse(
-    event_generator(request),
-    media_type="text/event-stream"
-)
+        event_generator(analysis_request, slot),
+        media_type="text/event-stream",
+        background=BackgroundTask(slot.release),
+    )

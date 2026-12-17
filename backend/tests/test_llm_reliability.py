@@ -65,6 +65,12 @@ def _make_response(status_code: int, body: dict) -> httpx.Response:
 
 
 class TestLLMService(unittest.TestCase):
+    def test_sdk_retries_are_disabled_to_avoid_provider_rate_limit_storms(self):
+        with patch("app.services.llm_service.OpenAI") as openai_client:
+            LLMService()
+
+        self.assertEqual(openai_client.call_args.kwargs["max_retries"], 0)
+
     def test_reasoning_effort_forwarding_and_backward_compatibility(self):
         svc = LLMService()
         mock_create = MagicMock(
