@@ -1,9 +1,15 @@
-import { useState, useRef } from "react";
-import { useEffect } from "react";
-import { toast } from "sonner";
-import { Search, Loader2, PlusCircle, ArrowRight } from "lucide-react";
-
-import { saveReport } from "../services/api";
+import { useEffect, useRef } from "react";
+import {
+    Search,
+    Loader2,
+    PlusCircle,
+    ArrowRight,
+    CheckCircle2,
+    AlertCircle,
+    CloudOff,
+} from "lucide-react";
+import { useAuth } from "../context/authContext";
+import { useResearch } from "../context/researchContext";
 import Timeline from "../components/ui/Timeline";
 import GlowBackground from "../components/ui/GlowBackground";
 import GlassCard from "../components/ui/GlassCard";
@@ -17,24 +23,34 @@ import ReflectionCard from "../components/cards/ReflectionCard";
 import ReportCard from "../components/cards/ReportCard";
 
 function Dashboard() {
-    const [ticker, setTicker] = useState("");
+    const {
+        ticker,
+        setTicker,
+        query,
+        setQuery,
+        loading,
+        timelineProgress,
+        executionPlan,
+        analysisComplete,
+        market,
+        technical,
+        history,
+        news,
+        analysis,
+        risk,
+        reflection,
+        report,
+        reportId,
+        saveStatus,
+        canSaveReport,
+        retrySave,
+        startResearch,
+        clearResearch,
+    } = useResearch();
+
+    const { status } = useAuth();
     const resultsRef = useRef(null);
     const firstResultRef = useRef(null);
-    const [query, setQuery] = useState("");
-    const [loading, setLoading] = useState(false);
-    const [timelineProgress, setTimelineProgress] = useState(0);
-    const [executionPlan, setExecutionPlan] = useState([]);
-    const [analysisComplete, setAnalysisComplete] = useState(false);
-    const [market, setMarket] = useState(null);
-
-    const [technical, setTechnical] = useState(null);
-    const [history, setHistory] = useState([]);
-    const [news, setNews] = useState("");
-    const [analysis, setAnalysis] = useState("");
-    const [risk, setRisk] = useState(null);
-    const [reflection, setReflection] = useState(null);
-    const [report, setReport] = useState("");
-    const [reportId, setReportId] = useState(null);
 
     useEffect(() => {
         if (executionPlan.length > 0) {
@@ -59,150 +75,14 @@ function Dashboard() {
     }, [analysisComplete]);
 
     const resetResearch = () => {
-        setTicker("");
-        setQuery("");
-        setLoading(false);
-        setTimelineProgress(0);
-        setExecutionPlan([]);
-        setAnalysisComplete(false);
-        setReportId(null);
-        setMarket(null);
-        setTechnical(null);
-        setHistory([]);
-        setNews("");
-        setAnalysis("");
-        setRisk(null);
-        setReflection(null);
-        setReport("");
-
+        clearResearch();
         window.scrollTo({
             top: 0,
             behavior: "smooth",
         });
     };
 
-    const analyzeStock = async () => {
-
-        if (!ticker || !query) return;
-
-        try {
-
-            setLoading(true);
-
-            requestAnimationFrame(() => {
-                resultsRef.current?.scrollIntoView({
-                    behavior: "smooth",
-                    block: "start",
-                });
-            });
-
-            setTimelineProgress(0);
-            setExecutionPlan([]);
-            setAnalysisComplete(false);
-            setReportId(null);
-            setMarket(null);
-            setTechnical(null);
-            setHistory([]);
-            setNews("");
-            setAnalysis("");
-            setRisk(null);
-            setReflection(null);
-            setReport("");
-
-            const response = await fetch("http://127.0.0.1:8000/stock/analyze/stream", {
-                method: "POST",
-                headers: {
-                    "Content-Type": "application/json",
-                },
-                body: JSON.stringify({
-                    ticker,
-                    query,
-                }),
-            });
-            if (!response.ok || !response.body) {
-                throw new Error(
-                    `Analysis request failed (HTTP ${response.status}).`
-                );
-            }
-            const reader = response.body.getReader();
-            const decoder = new TextDecoder();
-            let buffer = "";
-
-            while (true) {
-
-                const { value, done } = await reader.read();
-
-                if (done) break;
-
-                buffer += decoder.decode(value, { stream: true });
-
-                const parts = buffer.split("\n\n");
-
-                buffer = parts.pop();
-
-                const messages = parts.filter(msg => msg.startsWith("data: "));
-
-                for (const message of messages) {
-
-                    const event = JSON.parse(
-                        message.replace("data: ", "")
-                    );
-                    if (event.type === "plan") {
-                        setExecutionPlan(event.agents);
-                    }
-                    else if (event.type === "progress") {
-                        setTimelineProgress(event.completed);
-                    }
-                    else if (event.type === "complete") {
-                        setMarket(event.result.market);
-                        setTechnical(event.result.technical);
-                        setHistory(event.result.history);
-                        setNews(event.result.news);
-                        setAnalysis(event.result.analysis);
-                        setRisk(event.result.risk);
-                        setReflection(event.result.reflection);
-                        setReport(event.result.report);
-                        setAnalysisComplete(true);
-                        const savedReport = await saveReport({
-                            ticker,
-                            company: event.result.market?.company ?? null,
-                            query,
-                            market: event.result.market,
-                            technical: event.result.technical,
-                            history: event.result.history,
-                            news: event.result.news,
-                            analysis: event.result.analysis,
-                            risk: event.result.risk,
-                            reflection: event.result.reflection,
-                            report: event.result.report,
-                        });
-                        setReportId(savedReport.data.id);
-                    }
-                    else if (event.type === "error") {
-                        throw new Error(
-                            event.message || "Analysis failed."
-                        );
-                    }
-                    console.log(event);
-                }
-            }
-
-        }
-
-        catch (err) {
-            console.error("ASCENT analysis error:", err);
-
-            toast.error("Analysis failed", {
-                description:
-                    err instanceof TypeError
-                        ? "Unable to connect to ASCENT."
-                        : err.message || "Something went wrong during analysis.",
-            });
-        }
-        finally {
-            setLoading(false);
-        }
-    };
+    const analyzeStock = () => startResearch();
 
     return (
         <>
@@ -384,6 +264,66 @@ function Dashboard() {
                                     ref={firstResultRef}
                                     className="ascent-results-reveal scroll-mt-8"
                                 >
+
+                                    <div
+                                        role="status"
+                                        className="mb-6 flex flex-wrap items-center justify-end gap-2 text-xs text-[var(--text-muted)]"
+                                    >
+
+                                        {status === "guest" && saveStatus !== "deleted" && (
+                                            <>
+                                                <CloudOff size={15} />
+                                                Sign in to automatically save this research.
+                                            </>
+                                        )}
+
+                                        {status === "authenticated" && saveStatus === "saving" && (
+                                            <>
+                                                <Loader2 size={15} className="animate-spin" />
+                                                Saving research...
+                                            </>
+                                        )}
+
+                                        {status === "authenticated" && saveStatus === "saved" && (
+                                            <>
+                                                <CheckCircle2
+                                                    size={15}
+                                                    className="text-emerald-400"
+                                                />
+                                                Saved to your reports
+                                            </>
+                                        )}
+
+                                        {status === "authenticated" && saveStatus === "failed" && (
+                                            <>
+                                                <AlertCircle
+                                                    size={15}
+                                                    className="text-amber-400"
+                                                />
+
+                                                Research completed, but saving failed.
+
+                                                {canSaveReport && (
+                                                    <button
+                                                        type="button"
+                                                        onClick={retrySave}
+                                                        className="text-[var(--judgment)] hover:underline"
+                                                    >
+                                                        Retry
+                                                    </button>
+                                                )}
+                                            </>
+                                        )}
+
+                                        {saveStatus === "deleted" && (
+                                            <>
+                                                <CloudOff size={15} />
+                                                Report removed from your archive.
+                                            </>
+                                        )}
+
+                                    </div>
+
                                     {(market || technical) && (
                                         <div className={`grid gap-6 mb-6 ${market && technical ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
                                             {market && <MarketCard market={market} />}
@@ -403,7 +343,7 @@ function Dashboard() {
                                         {reflection && <ReflectionCard reflection={reflection} />}
 
                                         {report && (
-                                            <ReportCard report={report} reportId={reportId} />
+                                            <ReportCard report={report} reportId={saveStatus === "saved" ? reportId : null} />
                                         )}
                                     </div>
                                     <div className="mt-12 flex justify-center ascent-results-reveal">

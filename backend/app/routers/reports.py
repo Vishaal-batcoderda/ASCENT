@@ -29,7 +29,10 @@ from reportlab.platypus import (
 )
 from reportlab.lib import colors
 
+from app.core.security import require_json_content_type, validate_trusted_origin
 from app.database.database import get_db
+from app.routers.auth import get_current_user
+from app.schemas.auth import UserResponse
 from app.schemas.reports import (
     ReportCreate,
     ReportResponse,
@@ -46,15 +49,18 @@ router = APIRouter(
 
 @router.post(
     "",
-    response_model=ReportResponse
+    response_model=ReportResponse,
+    dependencies=[Depends(validate_trusted_origin), Depends(require_json_content_type)],
 )
 def create_report(
     data: ReportCreate,
-    db=Depends(get_db)
+    db=Depends(get_db),
+    current_user: UserResponse = Depends(get_current_user),
 ):
     return report_service.create_report(
         db,
-        data
+        data,
+        owner_id=current_user.id,
     )
 
 
@@ -63,9 +69,10 @@ def create_report(
     response_model=list[ReportSummary]
 )
 def get_reports(
-    db=Depends(get_db)
+    db=Depends(get_db),
+    current_user: UserResponse = Depends(get_current_user),
 ):
-    return report_service.get_reports(db)
+    return report_service.get_reports(db, owner_id=current_user.id)
 
 
 @router.get(
@@ -74,12 +81,14 @@ def get_reports(
 )
 def get_report(
     report_id: str,
-    db=Depends(get_db)
+    db=Depends(get_db),
+    current_user: UserResponse = Depends(get_current_user),
 ):
 
     report = report_service.get_report(
         db,
-        report_id
+        report_id,
+        owner_id=current_user.id,
     )
 
     if not report:
@@ -89,6 +98,30 @@ def get_report(
         )
 
     return report
+
+
+@router.delete(
+    "/{report_id}",
+    dependencies=[Depends(validate_trusted_origin)],
+)
+def delete_report(
+    report_id: str,
+    db=Depends(get_db),
+    current_user: UserResponse = Depends(get_current_user),
+):
+    deleted = report_service.delete_report(
+        db,
+        report_id,
+        owner_id=current_user.id,
+    )
+
+    if not deleted:
+        raise HTTPException(
+            status_code=404,
+            detail="Report not found.",
+        )
+
+    return {"deleted": True, "id": report_id}
 
 
 def add_page_number(canvas, doc):
@@ -616,12 +649,14 @@ def build_report_pdf(report):
 )
 def export_report_pdf(
     report_id: str,
-    db=Depends(get_db)
+    db=Depends(get_db),
+    current_user: UserResponse = Depends(get_current_user),
 ):
 
     report = report_service.get_report(
         db,
-        report_id
+        report_id,
+        owner_id=current_user.id,
     )
 
     if not report:

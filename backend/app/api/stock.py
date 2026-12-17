@@ -16,6 +16,7 @@ from fastapi.responses import StreamingResponse
 import json
 import logging
 import math
+import uuid
 
 import numpy as np
 import pandas as pd
@@ -79,6 +80,7 @@ def build_analysis(request: AnalysisRequest):
         )
     resolved_plan = resolve_plan(plan)
     graph = build_graph(resolved_plan)
+    research_id = uuid.uuid4().hex
 
     initial_state = {
         "query": request.query,
@@ -99,9 +101,9 @@ def build_analysis(request: AnalysisRequest):
         "report": None,
     }
 
-    return graph, initial_state, resolved_plan
+    return graph, initial_state, resolved_plan, research_id
 
-def format_analysis_response(result):
+def format_analysis_response(result, research_id: str | None = None):
 
     history = None
 
@@ -114,6 +116,7 @@ def format_analysis_response(result):
         history = history_df.to_dict(orient="records")
 
     return {
+        "research_id": research_id,
         "market": result["market"]["stock"] if result.get("market") else None,
         "technical": result.get("technical"),
         "history": history,
@@ -126,7 +129,7 @@ def format_analysis_response(result):
 
 def event_generator(request: AnalysisRequest):
     try:
-        graph, initial_state, resolved_plan = build_analysis(request)
+        graph, initial_state, resolved_plan, research_id = build_analysis(request)
 
         yield _serialize_sse({
             "type": "plan",
@@ -157,7 +160,7 @@ def event_generator(request: AnalysisRequest):
         if final_state is None:
             raise RuntimeError("Analysis produced no results.")
 
-        formatted_result = format_analysis_response(final_state)
+        formatted_result = format_analysis_response(final_state, research_id=research_id)
 
         yield _serialize_sse({
             "type": "complete",
@@ -251,11 +254,11 @@ def get_bollinger(ticker: str,window: int = Query(default=20),period: str = Quer
 )
 def analyze_stock(request: AnalysisRequest):
 
-    graph, initial_state, _ = build_analysis(request)
+    graph, initial_state, _, research_id = build_analysis(request)
 
     result = graph.invoke(initial_state)
     
-    return format_analysis_response(result)
+    return format_analysis_response(result, research_id=research_id)
 
 @router.post("/analyze/stream")
 async def analyze_stock_stream(request: AnalysisRequest):

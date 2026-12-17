@@ -41,6 +41,7 @@ class PriceHistoryPoint(BaseModel):
     Volume: int
 
 class AnalysisResponse(BaseModel):
+    research_id: str | None = None
     market: StockInfoResponse | None = None
     technical: TechnicalAnalysisResponse | None = None
     history: list[PriceHistoryPoint] | None = None

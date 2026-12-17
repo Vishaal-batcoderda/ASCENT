@@ -4,6 +4,8 @@ from fastapi import HTTPException, Request
 from pymongo import MongoClient
 
 REPORTS_COLLECTION = "reports"
+USERS_COLLECTION = "users"
+SESSIONS_COLLECTION = "sessions"
 DEFAULT_DB_NAME = "ascent"
 SERVER_SELECTION_TIMEOUT_MS = 5000
 
@@ -31,11 +33,23 @@ def create_mongo_client() -> MongoClient:
     )
 
 
-def get_db(request: Request):
+def _get_database(request: Request):
     db = getattr(request.app.state, "mongo_db", None)
     if db is None:
         raise HTTPException(
             status_code=503,
             detail="Database connection is not initialized.",
         )
-    return db[REPORTS_COLLECTION]
+    return db
+
+
+def get_db(request: Request):
+    return _get_database(request)[REPORTS_COLLECTION]
+
+
+def get_users_collection(request: Request):
+    return _get_database(request)[USERS_COLLECTION]
+
+
+def get_sessions_collection(request: Request):
+    return _get_database(request)[SESSIONS_COLLECTION]

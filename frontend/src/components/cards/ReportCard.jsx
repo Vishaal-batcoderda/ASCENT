@@ -2,29 +2,30 @@ import ReactMarkdown from "react-markdown";
 import { Download } from "lucide-react";
 
 import GlassCard from "../ui/GlassCard";
-import api from "../../services/api";
+import { getReportPdf } from "../../services/api";
+import { useAuth } from "../../context/authContext";
+import { useState } from "react";
+import { toast } from "sonner";
 
 function ReportCard({ report, reportId }) {
+    const { status } = useAuth();
+    const [exporting, setExporting] = useState(false);
 
     const exportPDF = async () => {
 
+        if (
+            status !== "authenticated" ||
+            !reportId ||
+            exporting
+        ) return;
+
+        setExporting(true);
+
         try {
 
-            const response = await api.get(
-                `/reports/${reportId}/pdf`,
-                {
-                    responseType: "blob",
-                }
-            );
+            const response = await getReportPdf(reportId);
 
-            const url = window.URL.createObjectURL(
-                new Blob(
-                    [response.data],
-                    {
-                        type: "application/pdf",
-                    }
-                )
-            );
+            const url = window.URL.createObjectURL(response.data);
 
             const link = document.createElement("a");
 
@@ -37,14 +38,17 @@ function ReportCard({ report, reportId }) {
 
             link.remove();
 
-            window.URL.revokeObjectURL(url);
+            setTimeout(() => {
+                window.URL.revokeObjectURL(url);
+            }, 1000);
 
-        } catch (error) {
+        } catch {
 
-            console.error(
-                "Failed to export PDF:",
-                error
-            );
+            toast.error("Unable to export PDF. Please try again.");
+
+        } finally {
+
+            setExporting(false);
 
         }
 
@@ -70,10 +74,11 @@ function ReportCard({ report, reportId }) {
                 </div>
 
 
-                {report && reportId && (
+                {report && reportId && status === "authenticated" && (
 
                     <button
                         onClick={exportPDF}
+                        disabled={exporting}
                         className="
                             flex
                             items-center
@@ -89,12 +94,13 @@ function ReportCard({ report, reportId }) {
                             transition-colors
                             hover:bg-[var(--card)]
                             hover:text-[var(--text-primary)]
+                            disabled:opacity-50
+                            disabled:cursor-not-allowed
                         "
                     >
 
                         <Download size={16} />
-
-                        Export PDF
+                        {exporting ? "Exporting..." : "Export PDF"}
 
                     </button>
 

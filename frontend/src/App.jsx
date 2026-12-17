@@ -11,6 +11,8 @@ import Reports from "./pages/Reports";
 import ReportDetail from "./pages/ReportDetail";
 import Methodology from "./pages/Methodology";
 import About from "./pages/About";
+import AuthProvider from "./context/AuthProvider";
+import ResearchProvider from "./context/ResearchProvider";
 
 function PlaceholderPage({ title }) {
 
@@ -37,55 +39,58 @@ function App() {
 
     return (
         <BrowserRouter>
-            <Toaster
-                position="top-right"
-                richColors
-                closeButton
-                duration={5000}
-            />
-            <Routes>
-
-                <Route element={<AppShell />}>
-
-                    <Route
-                        path="/research"
-                        element={<Dashboard />}
+            <AuthProvider>
+                <ResearchProvider>
+                    <Toaster
+                        position="top-right"
+                        richColors
+                        closeButton
+                        duration={5000}
                     />
+                    <Routes>
 
-                    <Route
-                        path="/reports/:id"
-                        element={<ReportDetail />}
-                    />
+                    <Route element={<AppShell />}>
 
-                    <Route
-                        path="/reports"
-                        element={<Reports />}
-                    />
+                        <Route
+                            path="/research"
+                            element={<Dashboard />}
+                        />
 
-                    <Route
-                        path="/methodology"
-                        element={<Methodology />}
-                    />
+                        <Route
+                            path="/reports/:id"
+                            element={<ReportDetail />}
+                        />
 
-                    <Route
-                        path="/about"
-                        element={<About />}
-                    />
+                        <Route
+                            path="/reports"
+                            element={<Reports />}
+                        />
 
-                    <Route
-                        path="/"
-                        element={
-                            <Navigate
-                                to="/research"
-                                replace
-                            />
-                        }
-                    />
+                        <Route
+                            path="/methodology"
+                            element={<Methodology />}
+                        />
 
-                </Route>
+                        <Route
+                            path="/about"
+                            element={<About />}
+                        />
 
-            </Routes>
+                        <Route
+                            path="/"
+                            element={
+                                <Navigate
+                                    to="/research"
+                                    replace
+                                />
+                            }
+                        />
 
+                    </Route>
+
+                    </Routes>
+                </ResearchProvider>
+            </AuthProvider>
         </BrowserRouter>
     );
 }

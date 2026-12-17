@@ -2,19 +2,38 @@ import { useEffect, useState } from "react";
 import { ArrowLeft, Copy, Download } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
 import ReactMarkdown from "react-markdown";
-
-import { getReport } from "../services/api";
+import { getReport, getReportPdf } from "../services/api";
+import { useAuth } from "../context/authContext";
+import AuthGate from "../components/auth/AuthGate";
+import { toast } from "sonner";
 import GlassCard from "../components/ui/GlassCard";
 
 function ReportDetail() {
+
+    const { status, user } = useAuth();
+    const { id } = useParams();
+
+    if (status !== "authenticated" || !user) {
+        return <AuthGate />;
+    }
+
+    return <ReportDetailContent key={`${user.id}:${id}`} />;
+
+}
+
+function ReportDetailContent() {
 
     const { id } = useParams();
     const navigate = useNavigate();
 
     const [report, setReport] = useState(null);
     const [loading, setLoading] = useState(true);
+    const [loadError, setLoadError] = useState(false);
+    const [exporting, setExporting] = useState(false);
 
     useEffect(() => {
+
+        let active = true;
 
         const loadReport = async () => {
 
@@ -22,21 +41,32 @@ function ReportDetail() {
 
                 const response = await getReport(id);
 
-                setReport(response.data);
+                if (active) {
+                    setReport(response.data);
+                }
 
             } catch (error) {
 
-                console.error("Failed to load report:", error);
+                if (active) {
+                    setReport(null);
+                    setLoadError(error.response?.status !== 404);
+                }
 
             } finally {
 
-                setLoading(false);
+                if (active) {
+                    setLoading(false);
+                }
 
             }
 
         };
 
         loadReport();
+
+        return () => {
+            active = false;
+        };
 
     }, [id]);
 
@@ -45,6 +75,48 @@ function ReportDetail() {
         if (!report?.report) return;
 
         await navigator.clipboard.writeText(report.report);
+
+    };
+
+
+    const exportPDF = async () => {
+
+        if (!report?.id || exporting) return;
+
+        setExporting(true);
+
+        try {
+
+            const response = await getReportPdf(report.id);
+
+            const url = window.URL.createObjectURL(response.data);
+
+            const link = document.createElement("a");
+
+            link.href = url;
+
+            link.download =
+                `ASCENT_${report.ticker}_Investment_Report.pdf`;
+
+            document.body.appendChild(link);
+
+            link.click();
+
+            link.remove();
+
+            setTimeout(() => {
+                window.URL.revokeObjectURL(url);
+            }, 1000);
+
+        } catch {
+
+            toast.error("Unable to export PDF. Please try again.");
+
+        } finally {
+
+            setExporting(false);
+
+        }
 
     };
 
@@ -95,7 +167,7 @@ function ReportDetail() {
                     </p>
 
                     <h1 className="page-title mt-2">
-                        Report not found
+                        {loadError ? "Unable to load report" : "Report not found"}
                     </h1>
 
                     <button
@@ -309,45 +381,8 @@ function ReportDetail() {
                             </button>
 
                             <button
-                                onClick={async () => {
-
-                                    try {
-
-                                        const response = await fetch(
-                                            `http://127.0.0.1:8000/reports/${report.id}/pdf`
-                                        );
-
-                                        if (!response.ok) {
-                                            throw new Error("Failed to export PDF");
-                                        }
-
-                                        const blob = await response.blob();
-
-                                        const url = window.URL.createObjectURL(blob);
-
-                                        const link = document.createElement("a");
-
-                                        link.href = url;
-                                        link.download = `ASCENT_${report.ticker}_Investment_Report.pdf`;
-
-                                        document.body.appendChild(link);
-
-                                        link.click();
-
-                                        link.remove();
-
-                                        window.URL.revokeObjectURL(url);
-
-                                    } catch (error) {
-
-                                        console.error(
-                                            "Failed to export PDF:",
-                                            error
-                                        );
-
-                                    }
-
-                                }}
+                                onClick={exportPDF}
+                                disabled={exporting}
                                 className="
                                     flex
                                     items-center
@@ -365,7 +400,7 @@ function ReportDetail() {
                                 "
                             >
                                 <Download size={15} />
-                                Export PDF
+                                {exporting ? "Exporting..." : "Export PDF"}
                             </button>
 
                         </div>
