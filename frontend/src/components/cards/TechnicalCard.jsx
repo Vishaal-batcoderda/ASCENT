@@ -57,7 +57,15 @@ function TechnicalCard({ technical, currency }) {
                         <span className="text-[var(--text-secondary)]">
                             {label}
                         </span>
-                        <span className="text-right text-[var(--text-primary)]">
+                        <span
+                            className={`text-right ${
+                                label === "RSI (14)" &&
+                                technical.rsi >= 50 &&
+                                technical.rsi < 70
+                                    ? "font-semibold text-(--success)"
+                                    : "text-(--text-primary)"
+                            }`}
+                        >
                             {value}
                         </span>
                     </div>

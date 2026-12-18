@@ -52,7 +52,13 @@ function MarketCard({ market }) {
                         <span className="text-[var(--text-secondary)]">
                             {label}
                         </span>
-                        <span className="text-right font-medium text-[var(--text-primary)]">
+                        <span
+                            className={`text-right font-medium ${
+                                label === "Price"
+                                    ? "font-semibold text-(--success)"
+                                    : "text-(--text-primary)"
+                            }`}
+                        >
                             {value}
                         </span>
                     </div>
