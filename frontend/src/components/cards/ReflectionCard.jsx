@@ -2,7 +2,36 @@ import GlassCard from "../ui/GlassCard";
 
 function ReflectionCard({ reflection }) {
 
-    if (!reflection) return null;
+    if (!reflection || typeof reflection !== "object") return null;
+
+    const quality = typeof reflection.overall_quality === "string"
+        && reflection.overall_quality.trim() !== "Unknown"
+        ? reflection.overall_quality.trim()
+        : null;
+    const confidence = quality && Number.isInteger(reflection.confidence)
+        && reflection.confidence >= 0 && reflection.confidence <= 100
+        ? reflection.confidence
+        : null;
+    const summary = typeof reflection.summary === "string"
+        ? reflection.summary.trim()
+        : "";
+    const listItems = (key) => Array.isArray(reflection[key])
+        ? reflection[key].filter((item) => typeof item === "string" && item.trim())
+        : [];
+    const strengths = listItems("strengths");
+    const weaknesses = listItems("weaknesses");
+    const missingInformation = listItems("missing_information");
+    const verdict = typeof reflection.verdict === "string"
+        ? reflection.verdict.trim()
+        : "";
+    if (
+        !quality
+        && !summary
+        && !strengths.length
+        && !weaknesses.length
+        && !missingInformation.length
+        && !verdict
+    ) return null;
 
     return (
 
@@ -22,43 +51,49 @@ function ReflectionCard({ reflection }) {
 
             <div className="space-y-5">
 
-                <div className="border-b border-[var(--border)] pb-4">
+                {quality && (
+                    <div className="border-b border-[var(--border)] pb-4">
 
-                    <p className="text-sm text-[var(--text-secondary)]">
-                        Overall Quality
-                    </p>
+                        <p className="text-sm text-[var(--text-secondary)]">
+                            Overall Quality
+                        </p>
 
-                    <p className="mt-1 font-semibold text-[var(--text-primary)]">
-                        {reflection.overall_quality}
-                    </p>
+                        <p className="mt-1 font-semibold text-[var(--text-primary)]">
+                            {quality}
+                        </p>
 
-                </div>
+                    </div>
+                )}
 
-                <div className="border-b border-[var(--border)] pb-4">
+                {confidence !== null && (
+                    <div className="border-b border-[var(--border)] pb-4">
 
-                    <p className="text-sm text-[var(--text-secondary)]">
-                        Confidence
-                    </p>
+                        <p className="text-sm text-[var(--text-secondary)]">
+                            Confidence
+                        </p>
 
-                    <p className="mt-1 text-[var(--text-primary)]">
-                        {reflection.confidence}%
-                    </p>
+                        <p className="mt-1 text-[var(--text-primary)]">
+                            {confidence}%
+                        </p>
 
-                </div>
+                    </div>
+                )}
 
-                <div>
+                {summary && (
+                    <div>
 
-                    <p className="text-sm text-[var(--text-secondary)]">
-                        Summary
-                    </p>
+                        <p className="text-sm text-[var(--text-secondary)]">
+                            Summary
+                        </p>
 
-                    <p className="mt-2 leading-7 text-[var(--text-primary)]">
-                        {reflection.summary}
-                    </p>
+                        <p className="mt-2 leading-7 text-[var(--text-primary)]">
+                            {summary}
+                        </p>
 
-                </div>
+                    </div>
+                )}
 
-                {reflection.strengths?.length > 0 && (
+                {strengths.length > 0 && (
 
                     <div>
 
@@ -68,7 +103,7 @@ function ReflectionCard({ reflection }) {
 
                         <ul className="list-disc pl-5 space-y-2 text-[var(--text-primary)]">
 
-                            {reflection.strengths.map((item, i) => (
+                            {strengths.map((item, i) => (
 
                                 <li key={i}>
                                     {item}
@@ -82,7 +117,7 @@ function ReflectionCard({ reflection }) {
 
                 )}
 
-                {reflection.weaknesses?.length > 0 && (
+                {weaknesses.length > 0 && (
 
                     <div>
 
@@ -92,7 +127,7 @@ function ReflectionCard({ reflection }) {
 
                         <ul className="list-disc pl-5 space-y-2 text-[var(--text-primary)]">
 
-                            {reflection.weaknesses.map((item, i) => (
+                            {weaknesses.map((item, i) => (
 
                                 <li key={i}>
                                     {item}
@@ -104,6 +139,25 @@ function ReflectionCard({ reflection }) {
 
                     </div>
 
+                )}
+
+                {missingInformation.length > 0 && (
+                    <div>
+                        <p className="text-sm text-[var(--text-secondary)] mb-3">
+                            Missing Information
+                        </p>
+                        <ul className="list-disc pl-5 space-y-2 text-[var(--text-primary)]">
+                            {missingInformation.map((item, i) => (
+                                <li key={i}>{item}</li>
+                            ))}
+                        </ul>
+                    </div>
+                )}
+
+                {verdict && (
+                    <p className="leading-7 text-[var(--text-primary)]">
+                        {verdict}
+                    </p>
                 )}
 
             </div>

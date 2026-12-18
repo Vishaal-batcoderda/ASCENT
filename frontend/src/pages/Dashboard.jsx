@@ -21,6 +21,7 @@ import AnalysisCard from "../components/cards/AnalysisCard";
 import RiskCard from "../components/cards/RiskCard";
 import ReflectionCard from "../components/cards/ReflectionCard";
 import ReportCard from "../components/cards/ReportCard";
+import { hasPartialReportContent } from "../utils/reportContent";
 
 function Dashboard() {
     const {
@@ -51,6 +52,21 @@ function Dashboard() {
     const { status } = useAuth();
     const resultsRef = useRef(null);
     const firstResultRef = useRef(null);
+    const partialReport = {
+        ticker,
+        company: market?.company,
+        query,
+        market,
+        technical,
+        history,
+        news,
+        analysis,
+        risk,
+        reflection,
+    };
+    const showSavedPartialReport = saveStatus === "saved"
+        && !(typeof report === "string" && report.trim())
+        && hasPartialReportContent(partialReport);
 
     useEffect(() => {
         if (executionPlan.length > 0) {
@@ -327,12 +343,22 @@ function Dashboard() {
                                     {(market || technical) && (
                                         <div className={`grid gap-6 mb-6 ${market && technical ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
                                             {market && <MarketCard market={market} />}
-                                            {technical && <TechnicalCard technical={technical} />}
+                                            {technical && (
+                                                <TechnicalCard
+                                                    technical={technical}
+                                                    currency={market?.currency}
+                                                />
+                                            )}
                                         </div>
                                     )}
 
                                     <div className="space-y-6">
-                                        {history?.length > 0 && <PriceChartCard history={history} />}
+                                        {history?.length > 0 && (
+                                            <PriceChartCard
+                                                history={history}
+                                                currency={market?.currency}
+                                            />
+                                        )}
 
                                         {news && <NewsCard news={news} />}
 
@@ -342,8 +368,12 @@ function Dashboard() {
 
                                         {reflection && <ReflectionCard reflection={reflection} />}
 
-                                        {report && (
-                                            <ReportCard report={report} reportId={saveStatus === "saved" ? reportId : null} />
+                                        {(report || showSavedPartialReport) && (
+                                            <ReportCard
+                                                report={report}
+                                                reportId={saveStatus === "saved" ? reportId : null}
+                                                partialReport={partialReport}
+                                            />
                                         )}
                                     </div>
                                     <div className="mt-12 flex justify-center ascent-results-reveal">

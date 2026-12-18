@@ -57,8 +57,10 @@ class ReportAgent:
                 Ticker: {stock["ticker"]}
                 Company: {stock["company"]}
                 Current Price: {stock["current_price"]}
+                Currency/quotation unit: {stock.get("currency") or "not recorded; do not assume a currency"}
 
                 Technical Indicators
+                Price-based indicators use the same currency/quotation unit above.
 
                 SMA: {technical["sma"]:.2f}
                 EMA: {technical["ema"]:.2f}

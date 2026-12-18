@@ -1,5 +1,5 @@
-import ReactMarkdown from "react-markdown";
 import GlassCard from "../ui/GlassCard";
+import MarkdownContent from "../ui/MarkdownContent";
 
 function AnalysisCard({ analysis }) {
 
@@ -21,21 +21,9 @@ function AnalysisCard({ analysis }) {
 
             </div>
 
-            <article
-                className="
-                    max-w-none
-                    leading-8
-                    text-(--text-primary)
-                "
-            >
-
-                <ReactMarkdown>
-
-                    {analysis}
-
-                </ReactMarkdown>
-
-            </article>
+            <MarkdownContent>
+                {analysis}
+            </MarkdownContent>
 
         </GlassCard>
 

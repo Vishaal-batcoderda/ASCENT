@@ -140,6 +140,114 @@
 
 }
 
+.ascent-markdown {
+    max-width: none;
+    overflow-wrap: anywhere;
+    color: var(--text-primary);
+    font-size: 1rem;
+    line-height: 1.8;
+}
+
+.ascent-markdown > :first-child {
+    margin-top: 0;
+}
+
+.ascent-markdown > :last-child {
+    margin-bottom: 0;
+}
+
+.ascent-markdown h1,
+.ascent-markdown h2,
+.ascent-markdown h3,
+.ascent-markdown h4,
+.ascent-markdown h5,
+.ascent-markdown h6 {
+    margin: 1.5em 0 0.6em;
+    color: var(--text-primary);
+    font-weight: 650;
+    line-height: 1.3;
+}
+
+.ascent-markdown h1 {
+    font-size: 1.75rem;
+}
+
+.ascent-markdown h2 {
+    font-size: 1.5rem;
+}
+
+.ascent-markdown h3 {
+    font-size: 1.25rem;
+}
+
+.ascent-markdown h4,
+.ascent-markdown h5,
+.ascent-markdown h6 {
+    font-size: 1.05rem;
+}
+
+.ascent-markdown p {
+    margin: 0 0 1em;
+}
+
+.ascent-markdown strong {
+    font-weight: 700;
+}
+
+.ascent-markdown em {
+    font-style: italic;
+}
+
+.ascent-markdown ul,
+.ascent-markdown ol {
+    margin: 0.75em 0 1em;
+    padding-left: 1.5rem;
+}
+
+.ascent-markdown ul {
+    list-style: disc;
+}
+
+.ascent-markdown ol {
+    list-style: decimal;
+}
+
+.ascent-markdown li {
+    padding-left: 0.2rem;
+}
+
+.ascent-markdown li + li {
+    margin-top: 0.35em;
+}
+
+.ascent-markdown blockquote {
+    margin: 1em 0;
+    padding-left: 1rem;
+    border-left: 3px solid var(--border);
+    color: var(--text-secondary);
+}
+
+.ascent-markdown pre {
+    overflow-x: auto;
+    padding: 1rem;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-md);
+    background: var(--surface);
+}
+
+.ascent-markdown :not(pre) > code {
+    padding: 0.1em 0.35em;
+    border-radius: 0.25rem;
+    background: var(--surface);
+    font-size: 0.9em;
+}
+
+.ascent-markdown a {
+    color: var(--judgment);
+    text-decoration: underline;
+    text-underline-offset: 0.15em;
+}
+
 /* ==========================
    Research Results Reveal
 ========================== */

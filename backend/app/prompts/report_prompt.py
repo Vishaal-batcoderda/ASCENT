@@ -40,6 +40,9 @@ Guidelines:
 
 - Use supplied market data and calculated technical indicators
   as the primary factual evidence.
+- Preserve the supplied currency or quotation unit for prices
+  and price-based indicators. If it is unavailable, do not assume
+  USD or introduce a currency symbol.
 - Use previous agents' outputs as the basis for the report.
 - The News Summary may include broader market, industry,
   supplier, competitor, or macroeconomic news.

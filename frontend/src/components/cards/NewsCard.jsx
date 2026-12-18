@@ -1,5 +1,5 @@
-import ReactMarkdown from "react-markdown";
 import GlassCard from "../ui/GlassCard";
+import MarkdownContent from "../ui/MarkdownContent";
 
 function NewsCard({ news }) {
 
@@ -23,21 +23,9 @@ function NewsCard({ news }) {
 
                 news ? (
 
-                    <article
-                        className="
-                            max-w-none
-                            leading-8
-                            text-[var(--text-primary)]
-                        "
-                    >
-
-                        <ReactMarkdown>
-
-                            {news}
-
-                        </ReactMarkdown>
-
-                    </article>
+                    <MarkdownContent>
+                        {news}
+                    </MarkdownContent>
 
                 ) : (
 

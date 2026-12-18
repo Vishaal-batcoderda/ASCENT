@@ -424,6 +424,29 @@ class TestAuthAndReportOwnership(unittest.TestCase):
         self.assertNotEqual(third.json()["id"], first.json()["id"])
         self.assertEqual(len(self.reports.docs), 2)
 
+    def test_currency_is_preserved_in_report_save_and_retrieval(self):
+        _, _, client = self._login_user()
+        response = client.post(
+            "/reports",
+            json={
+                "research_id": "currency-research",
+                "ticker": "RELIANCE.NS",
+                "query": "Review the business.",
+                "market": {
+                    "ticker": "RELIANCE.NS",
+                    "current_price": 1450.25,
+                    "currency": "INR",
+                },
+            },
+        )
+
+        self.assertEqual(response.status_code, 200, response.text)
+        report_id = response.json()["id"]
+        self.assertEqual(response.json()["market"]["currency"], "INR")
+        self.assertEqual(self.reports.docs[0]["market"]["currency"], "INR")
+        retrieved = client.get(f"/reports/{report_id}")
+        self.assertEqual(retrieved.json()["market"]["currency"], "INR")
+
     def test_legacy_unowned_reports_excluded(self):
         _, _, authed_client = self._login_user()
         legacy_id = ObjectId()

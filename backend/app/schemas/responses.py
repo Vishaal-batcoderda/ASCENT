@@ -10,7 +10,9 @@ class StockInfoResponse(BaseModel):
     company: str | None
     current_price: float | None
     price_source: str | None = None
+    currency: str | None = None
     market_cap: int | None
+    market_cap_currency: str | None = None
     volume: int | None
     high_52_week: float | None
     low_52_week: float | None

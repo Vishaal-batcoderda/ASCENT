@@ -1,15 +1,20 @@
-import ReactMarkdown from "react-markdown";
 import { Download } from "lucide-react";
 
 import GlassCard from "../ui/GlassCard";
+import MarkdownContent from "../ui/MarkdownContent";
 import { getReportPdf } from "../../services/api";
 import { useAuth } from "../../context/authContext";
 import { useState } from "react";
 import { toast } from "sonner";
+import { hasPartialReportContent } from "../../utils/reportContent";
 
-function ReportCard({ report, reportId }) {
+function ReportCard({ report, reportId, partialReport }) {
     const { status } = useAuth();
     const [exporting, setExporting] = useState(false);
+    const hasFinalReport = typeof report === "string" && report.trim().length > 0;
+    const hasPartialReport = hasPartialReportContent(partialReport);
+
+    if (!hasFinalReport && !hasPartialReport) return null;
 
     const exportPDF = async () => {
 
@@ -64,17 +69,17 @@ function ReportCard({ report, reportId }) {
                 <div>
 
                     <p className="section-label">
-                        VERDICT
+                        {hasFinalReport ? "VERDICT" : "RESEARCH"}
                     </p>
 
                     <h2 className="card-title mt-2">
-                        Investment Report
+                        {hasFinalReport ? "Investment Report" : "Research saved"}
                     </h2>
 
                 </div>
 
 
-                {report && reportId && status === "authenticated" && (
+                {reportId && status === "authenticated" && (
 
                     <button
                         onClick={exportPDF}
@@ -109,28 +114,14 @@ function ReportCard({ report, reportId }) {
             </div>
 
 
-            {report ? (
-
-                <article
-                    className="
-                        max-w-none
-                        leading-8
-                        text-[var(--text-primary)]
-                    "
-                >
-
-                    <ReactMarkdown>
-                        {report}
-                    </ReactMarkdown>
-
-                </article>
-
+            {hasFinalReport ? (
+                <MarkdownContent>
+                    {report}
+                </MarkdownContent>
             ) : (
-
                 <p className="card-description">
-                    Analyze a stock to generate an AI report.
+                    This saved research has no consolidated narrative. Export the available research details as a PDF.
                 </p>
-
             )}
 
         </GlassCard>

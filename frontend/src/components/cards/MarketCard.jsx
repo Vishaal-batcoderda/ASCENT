@@ -1,6 +1,33 @@
 import GlassCard from "../ui/GlassCard";
+import { formatCurrency, formatPlainNumber } from "../../utils/formatCurrency";
 
 function MarketCard({ market }) {
+    if (!market || typeof market !== "object") return null;
+
+    const rows = [];
+    if (typeof market.company === "string" && market.company.trim()) {
+        rows.push(["Company", market.company]);
+    }
+    if (typeof market.current_price === "number" && Number.isFinite(market.current_price)) {
+        rows.push(["Price", formatCurrency(market.current_price, market.currency)]);
+    }
+    if (typeof market.volume === "number" && Number.isFinite(market.volume)) {
+        rows.push(["Volume", formatPlainNumber(market.volume)]);
+    }
+    if (typeof market.high_52_week === "number" && Number.isFinite(market.high_52_week)) {
+        rows.push(["52W High", formatCurrency(market.high_52_week, market.currency)]);
+    }
+    if (typeof market.market_cap === "number" && Number.isFinite(market.market_cap)) {
+        const value = market.market_cap_currency
+            ? formatCurrency(market.market_cap, market.market_cap_currency, 0)
+            : `${formatPlainNumber(market.market_cap, 0)} (currency unavailable)`;
+        rows.push(["Market Cap", value]);
+    }
+    if (typeof market.low_52_week === "number" && Number.isFinite(market.low_52_week)) {
+        rows.push(["52W Low", formatCurrency(market.low_52_week, market.currency)]);
+    }
+    if (rows.length === 0) return null;
+
     return (
         <GlassCard>
 
@@ -16,79 +43,21 @@ function MarketCard({ market }) {
 
             </div>
 
-            {market ? (
-
-                <div className="space-y-4">
-
-                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
-
+            <div className="space-y-4">
+                {rows.map(([label, value], index) => (
+                    <div
+                        key={label}
+                        className={`flex justify-between items-center gap-4 ${index < rows.length - 1 ? "border-b border-[var(--border)] pb-3" : ""}`}
+                    >
                         <span className="text-[var(--text-secondary)]">
-                            Company
+                            {label}
                         </span>
-
-                        <span className="font-medium text-[var(--text-primary)]">
-                            {market.company}
+                        <span className="text-right font-medium text-[var(--text-primary)]">
+                            {value}
                         </span>
-
                     </div>
-
-                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
-
-                        <span className="text-[var(--text-secondary)]">
-                            Price
-                        </span>
-
-                        <span className="font-semibold text-[var(--success)]">
-                            ${market.current_price}
-                        </span>
-
-                    </div>
-
-                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
-
-                        <span className="text-[var(--text-secondary)]">
-                            Volume
-                        </span>
-
-                        <span className="text-[var(--text-primary)]">
-                            {market.volume.toLocaleString()}
-                        </span>
-
-                    </div>
-
-                    <div className="flex justify-between items-center border-b border-[var(--border)] pb-3">
-
-                        <span className="text-[var(--text-secondary)]">
-                            52W High
-                        </span>
-
-                        <span className="text-[var(--text-primary)]">
-                            ${market.high_52_week}
-                        </span>
-
-                    </div>
-
-                    <div className="flex justify-between items-center">
-
-                        <span className="text-[var(--text-secondary)]">
-                            52W Low
-                        </span>
-
-                        <span className="text-[var(--text-primary)]">
-                            ${market.low_52_week}
-                        </span>
-
-                    </div>
-
-                </div>
-
-            ) : (
-
-                <p className="card-description">
-                    Analyze a stock to view market data.
-                </p>
-
-            )}
+                ))}
+            </div>
 
         </GlassCard>
     );

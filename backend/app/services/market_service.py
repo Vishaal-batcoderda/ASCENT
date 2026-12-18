@@ -6,6 +6,7 @@ import pandas as pd
 import yfinance as yf
 from fastapi import HTTPException
 
+from app.core.currency import normalize_currency
 
 REQUIRED_OHLCV_COLUMNS = ["Open", "High", "Low", "Close", "Volume"]
 PRICE_FALLBACK_KEYS = ("currentPrice", "regularMarketPrice", "previousClose")
@@ -85,7 +86,11 @@ class MarketService:
             "company": self._extract_company_name(info, normalized_ticker),
             "current_price": price,
             "price_source": price_source,
+            "currency": normalize_currency(info.get("currency")),
             "market_cap": self._sanitize_optional_number(info.get("marketCap"), as_int=True),
+            "market_cap_currency": normalize_currency(
+                info.get("marketCapCurrency")
+            ),
             "volume": self._sanitize_optional_number(info.get("volume"), as_int=True),
             "high_52_week": self._sanitize_optional_number(info.get("fiftyTwoWeekHigh")),
             "low_52_week": self._sanitize_optional_number(info.get("fiftyTwoWeekLow")),

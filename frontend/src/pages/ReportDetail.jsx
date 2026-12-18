@@ -1,12 +1,27 @@
 import { useEffect, useState } from "react";
 import { ArrowLeft, Copy, Download } from "lucide-react";
 import { useNavigate, useParams } from "react-router-dom";
-import ReactMarkdown from "react-markdown";
 import { getReport, getReportPdf } from "../services/api";
 import { useAuth } from "../context/authContext";
 import AuthGate from "../components/auth/AuthGate";
 import { toast } from "sonner";
 import GlassCard from "../components/ui/GlassCard";
+import MarkdownContent from "../components/ui/MarkdownContent";
+import MarketCard from "../components/cards/MarketCard";
+import TechnicalCard from "../components/cards/TechnicalCard";
+import PriceChartCard from "../components/cards/PriceChartCard";
+import NewsCard from "../components/cards/NewsCard";
+import AnalysisCard from "../components/cards/AnalysisCard";
+import RiskCard from "../components/cards/RiskCard";
+import ReflectionCard from "../components/cards/ReflectionCard";
+import {
+    buildReportCopyText,
+    hasMarketContent,
+    hasTechnicalContent,
+    hasRiskContent,
+    hasReflectionContent,
+    validHistory,
+} from "../utils/reportContent";
 
 function ReportDetail() {
 
@@ -70,18 +85,51 @@ function ReportDetailContent() {
 
     }, [id]);
 
+    const hasFinalReport = typeof report?.report === "string" && report.report.trim().length > 0;
+    const copyText = buildReportCopyText(report);
+    const hasMeaningfulContent = Boolean(copyText);
+    const market = report?.market && typeof report.market === "object"
+        ? report.market
+        : null;
+    const technical = report?.technical && typeof report.technical === "object"
+        ? report.technical
+        : null;
+    const history = validHistory(report?.history);
+    const hasMarket = hasMarketContent(market);
+    const hasTechnical = hasTechnicalContent(technical);
+    const ticker = typeof report?.ticker === "string" && report.ticker.trim()
+        ? report.ticker.trim()
+        : (typeof market?.ticker === "string" && market.ticker.trim()
+            ? market.ticker.trim()
+            : "Research");
+    const company = typeof report?.company === "string" && report.company.trim()
+        ? report.company.trim()
+        : (typeof market?.company === "string" && market.company.trim()
+            ? market.company.trim()
+            : null);
+    const query = typeof report?.query === "string" && report.query.trim()
+        ? report.query.trim()
+        : null;
+    const createdAt = report?.created_at ? new Date(report.created_at) : null;
+    const hasValidCreatedAt = createdAt && Number.isFinite(createdAt.getTime());
+
     const copyReport = async () => {
 
-        if (!report?.report) return;
+        if (!copyText) return;
 
-        await navigator.clipboard.writeText(report.report);
+        try {
+            await navigator.clipboard.writeText(copyText);
+            toast.success("Research copied to clipboard.");
+        } catch {
+            toast.error("Unable to copy research. Please try again.");
+        }
 
     };
 
 
     const exportPDF = async () => {
 
-        if (!report?.id || exporting) return;
+        if (!report?.id || !hasMeaningfulContent || exporting) return;
 
         setExporting(true);
 
@@ -95,8 +143,7 @@ function ReportDetailContent() {
 
             link.href = url;
 
-            link.download =
-                `ASCENT_${report.ticker}_Investment_Report.pdf`;
+            link.download = `ASCENT_${ticker}_Investment_Report.pdf`;
 
             document.body.appendChild(link);
 
@@ -119,6 +166,39 @@ function ReportDetailContent() {
         }
 
     };
+
+    const reportActions = (
+        <div className="flex items-center gap-2">
+            {copyText && (
+                <button
+                    onClick={copyReport}
+                    className="
+                        flex items-center gap-2 rounded-lg border border-[var(--border)]
+                        px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors
+                        hover:bg-[var(--card)] hover:text-[var(--text-primary)]
+                    "
+                >
+                    <Copy size={15} />
+                    Copy
+                </button>
+            )}
+            {report?.id && hasMeaningfulContent && (
+                <button
+                    onClick={exportPDF}
+                    disabled={exporting}
+                    className="
+                        flex items-center gap-2 rounded-lg border border-[var(--border)]
+                        px-3 py-2 text-sm text-[var(--text-secondary)] transition-colors
+                        hover:bg-[var(--card)] hover:text-[var(--text-primary)]
+                        disabled:cursor-not-allowed disabled:opacity-50
+                    "
+                >
+                    <Download size={15} />
+                    {exporting ? "Exporting..." : "Export PDF"}
+                </button>
+            )}
+        </div>
+    );
 
     if (loading) {
 
@@ -240,16 +320,18 @@ function ReportDetailContent() {
                         <div>
 
                             <h1 className="page-title">
-                                {report.ticker}
+                                {ticker}
                             </h1>
 
-                            <p className="
-                                mt-2
-                                text-lg
-                                text-[var(--text-secondary)]
-                            ">
-                                {report.company}
-                            </p>
+                            {company && (
+                                <p className="
+                                    mt-2
+                                    text-lg
+                                    text-[var(--text-secondary)]
+                                ">
+                                    {company}
+                                </p>
+                            )}
 
                         </div>
 
@@ -259,7 +341,9 @@ function ReportDetailContent() {
                             gap-3
                         ">
 
-                            {report.risk_level && (
+                            {typeof report.risk_level === "string"
+                                && report.risk_level.trim()
+                                && report.risk_level !== "Unknown" && (
 
                                 <span className="
                                     rounded-full
@@ -275,7 +359,9 @@ function ReportDetailContent() {
 
                             )}
 
-                            {report.quality && (
+                            {typeof report.quality === "string"
+                                && report.quality.trim()
+                                && report.quality !== "Unknown" && (
 
                                 <span className="
                                     rounded-full
@@ -295,12 +381,13 @@ function ReportDetailContent() {
 
                     </div>
 
-                    <p className="
-                        mt-4
-                        text-sm
-                        text-[var(--text-muted)]
-                    ">
-                        {new Date(report.created_at).toLocaleDateString(
+                    {hasValidCreatedAt && (
+                        <p className="
+                            mt-4
+                            text-sm
+                            text-[var(--text-muted)]
+                        ">
+                        {createdAt.toLocaleDateString(
                             "en-US",
                             {
                                 month: "long",
@@ -308,7 +395,8 @@ function ReportDetailContent() {
                                 year: "numeric",
                             }
                         )}
-                    </p>
+                        </p>
+                    )}
 
                 </div>
 
@@ -326,102 +414,80 @@ function ReportDetailContent() {
                         leading-7
                         text-[var(--text-primary)]
                     ">
-                        {report.query}
+                        {query || "No research question was recorded."}
                     </p>
 
                 </GlassCard>
 
 
-                {/* Final Report */}
-
-                <GlassCard>
-
-                    <div className="
-                        mb-8
-                        flex
-                        items-center
-                        justify-between
-                        gap-4
-                    ">
-
-                        <div>
-
-                            <p className="section-label">
-                                VERDICT
-                            </p>
-
-                            <h2 className="card-title mt-2">
-                                Investment Report
-                            </h2>
-
+                {hasFinalReport ? (
+                    <GlassCard>
+                        <div className="
+                            mb-8
+                            flex
+                            items-center
+                            justify-between
+                            gap-4
+                        ">
+                            <div>
+                                <p className="section-label">VERDICT</p>
+                                <h2 className="card-title mt-2">
+                                    Investment Report
+                                </h2>
+                            </div>
+                            {reportActions}
                         </div>
-
-                        <div className="flex items-center gap-2">
-
-                            <button
-                                onClick={copyReport}
-                                className="
-                                    flex
-                                    items-center
-                                    gap-2
-                                    rounded-lg
-                                    border
-                                    border-[var(--border)]
-                                    px-3
-                                    py-2
-                                    text-sm
-                                    text-[var(--text-secondary)]
-                                    transition-colors
-                                    hover:bg-[var(--card)]
-                                    hover:text-[var(--text-primary)]
-                                "
-                            >
-                                <Copy size={15} />
-                                Copy
-                            </button>
-
-                            <button
-                                onClick={exportPDF}
-                                disabled={exporting}
-                                className="
-                                    flex
-                                    items-center
-                                    gap-2
-                                    rounded-lg
-                                    border
-                                    border-[var(--border)]
-                                    px-3
-                                    py-2
-                                    text-sm
-                                    text-[var(--text-secondary)]
-                                    transition-colors
-                                    hover:bg-[var(--card)]
-                                    hover:text-[var(--text-primary)]
-                                "
-                            >
-                                <Download size={15} />
-                                {exporting ? "Exporting..." : "Export PDF"}
-                            </button>
-
-                        </div>
-
-                    </div>
-
-                    <article
-                        className="
-                            max-w-none
-                            leading-8
-                            text-[var(--text-primary)]
-                            prose
-                            prose-slate
-                        "
-                    >
-                        <ReactMarkdown>
+                        <MarkdownContent>
                             {report.report}
-                        </ReactMarkdown>
-                    </article>
+                        </MarkdownContent>
+                    </GlassCard>
+                ) : (
+                    <>
+                        {hasMeaningfulContent && (
+                            <div className="mb-6 flex justify-end">
+                                {reportActions}
+                            </div>
+                        )}
 
-                </GlassCard>
+                        {hasMeaningfulContent ? (
+                            <div className="space-y-6">
+                                {(hasMarket || hasTechnical) && (
+                                    <div className={`grid gap-6 ${hasMarket && hasTechnical ? "grid-cols-1 lg:grid-cols-2" : "grid-cols-1"}`}>
+                                        {hasMarket && <MarketCard market={market} />}
+                                        {hasTechnical && (
+                                            <TechnicalCard
+                                                technical={technical}
+                                                currency={market?.currency}
+                                            />
+                                        )}
+                                    </div>
+                                )}
+                                {history.length > 0 && (
+                                    <PriceChartCard
+                                        history={history}
+                                        currency={market?.currency}
+                                    />
+                                )}
+                                {typeof report.news === "string" && report.news.trim() && (
+                                    <NewsCard news={report.news} />
+                                )}
+                                {typeof report.analysis === "string" && report.analysis.trim() && (
+                                    <AnalysisCard analysis={report.analysis} />
+                                )}
+                                {hasRiskContent(report.risk) && <RiskCard risk={report.risk} />}
+                                {hasReflectionContent(report.reflection) && (
+                                    <ReflectionCard reflection={report.reflection} />
+                                )}
+                            </div>
+                        ) : (
+                            <GlassCard>
+                                <p className="card-description">
+                                    No research details were saved with this report.
+                                </p>
+                            </GlassCard>
+                        )}
+                    </>
+                )}
 
             </div>
 

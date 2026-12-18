@@ -2,6 +2,7 @@
 import { useState } from "react";
 
 import GlassCard from "../ui/GlassCard";
+import { formatCurrency } from "../../utils/formatCurrency";
 
 import {
     ResponsiveContainer,
@@ -13,7 +14,7 @@ import {
     CartesianGrid
 } from "recharts";
 
-function PriceChartCard({history}) {
+function PriceChartCard({ history, currency }) {
 
     const [selectedPeriod, setSelectedPeriod] = useState("6M");
 
@@ -39,22 +40,11 @@ function PriceChartCard({history}) {
     
     const latestPrice = history[history.length - 1]?.Close;
 
-    let filteredHistory = history;
-
-    switch (selectedPeriod) {
-
-        case "1M":
-            filteredHistory = history.slice(-22);
-            break;
-
-        case "3M":
-            filteredHistory = history.slice(-66);
-            break;
-
-        case "6M":
-        default:
-            filteredHistory = history;
-    }
+    const filteredHistory = selectedPeriod === "1M"
+        ? history.slice(-22)
+        : selectedPeriod === "3M"
+            ? history.slice(-66)
+            : history;
 
     const chartData = filteredHistory.map((item) => ({
         date: new Date(item.Date).toLocaleDateString(
@@ -118,7 +108,7 @@ function PriceChartCard({history}) {
             <div className="mb-4">
 
                     <p className="text-3xl font-bold">
-                        ${latestPrice?.toFixed(2)}
+                        {formatCurrency(latestPrice, currency)}
                     </p>
 
                     <p className="text-slate-400 text-sm">
@@ -158,12 +148,16 @@ function PriceChartCard({history}) {
                             fill: "#94a3b8",
                             fontSize: 12,
                         }}
-                        tickFormatter={(value) => `$${value.toFixed(0)}`}
+                        tickFormatter={(value) => formatCurrency(value, currency)}
                         tickLine={false}
                         axisLine={false}
                     />
 
                     <Tooltip
+                        formatter={(value) => [
+                            formatCurrency(value, currency),
+                            "Close",
+                        ]}
                         contentStyle={{
                             backgroundColor: "#0f172a",
                             border: "1px solid #334155",
