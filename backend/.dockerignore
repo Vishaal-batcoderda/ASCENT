@@ -10,3 +10,9 @@ venv/
 .mypy_cache/
 .vscode/
 *.log
+*.db
+*.sqlite
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
