@@ -58,9 +58,11 @@ function Sidebar({ collapsed, setCollapsed }) {
             {/* Brand */}
             <div className="flex h-20 shrink-0 items-center border-b border-[var(--border)] px-6">
                 <div className="flex min-w-max items-center gap-3">
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg border border-[var(--border)] bg-[var(--card)] text-sm font-semibold text-[var(--text-primary)]">
-                        A
-                    </div>
+                    <img
+                        src="/ascent.svg"
+                        alt="ASCENT logo"
+                        className="h-8 w-8 shrink-0 object-contain"
+                    />
 
                     <span
                         className={`
