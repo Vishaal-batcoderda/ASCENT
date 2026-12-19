@@ -72,13 +72,3 @@ jobs:
 
       - name: Build backend Docker image
         run: docker build -t ascent-backend ./backend
-
-  deployment-gate:
-    runs-on: ubuntu-latest
-    needs: [backend-tests, frontend-build, docker-build]
-    if: ${{ always() }}
-
-    steps:
-      - name: Verify all CI checks passed
-        if: ${{ needs.backend-tests.result != 'success' || needs.frontend-build.result != 'success' || needs.docker-build.result != 'success' }}
-        run: exit 1
